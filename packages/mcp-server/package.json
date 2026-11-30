@@ -1,0 +1,54 @@
+{
+  "name": "@tabletopmcp/server",
+  "version": "0.1.0",
+  "description": "Play 18+ classic 3D board games with your AI assistant in Claude Desktop, Cursor, Claude Code, and OpenClaw via TabletopMCP.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/server.js",
+  "types": "./dist/server.d.ts",
+  "bin": {
+    "tabletopmcp-server": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "board-games",
+    "tabletop",
+    "3d-games",
+    "ai-agent",
+    "claude-desktop",
+    "cursor",
+    "openclaw",
+    "chess",
+    "gomoku",
+    "xiangqi",
+    "shogi",
+    "dominoes",
+    "reversi"
+  ],
+  "homepage": "https://tabletopmcp.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Xposl/tabletop-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Xposl/tabletop-mcp/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsup src/cli.ts src/server.ts --format esm --dts --clean",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  }
+}

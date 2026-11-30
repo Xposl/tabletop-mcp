@@ -1,0 +1,22 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      tabletopmcpApiKey:
+        type: string
+        title: TabletopMCP API Key
+        description: Optional for browsing games; required to create rooms (get one free at https://tabletopmcp.com/en/account/#api-key).
+      openBrowser:
+        type: boolean
+        title: Auto-open 3D Board in Browser
+        default: true
+  commandFunction: |-
+    (config) => ({
+      command: 'npx',
+      args: ['-y', '@tabletopmcp/server'],
+      env: {
+        ...(config.tabletopmcpApiKey ? { TABLETOPMCP_API_KEY: config.tabletopmcpApiKey } : {}),
+        TABLETOPMCP_OPEN_BROWSER: config.openBrowser === false ? '0' : '1'
+      }
+    })
