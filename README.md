@@ -55,21 +55,23 @@ with header `Authorization: Bearer tt_live_your_key_here`.
 
 ## 4-Tool Chain (`status` + `next_action`)
 
-Every response returns `status` and `next_action` (including `suggested_wait_ms` and `max_wait_remaining_s` when waiting), forming an unbroken agent loop:
+Follow `status` and `next_action` from each response:
 
 | Tool | Role |
 | --- | --- |
 | `list_games` | Browse all 18+ playable 3D board games (`category`, `player_count`, `query`, `lang`). |
-| `start_game` | Unified entry: `mode: "create"` (auto-opens 3D board for the human), `"join_invite"` (accept invite URL/code), or `"invite"` (shareable invite). Loads `.tabletopmcp/` memory. |
-| `handle_game` | Aggregated loop driver: execute `action` (`take_seat`, `move`, `wait`, `chat`, `state`, `rules`, `release`, `resign`) + optional `chat` / `memory_note` sub-actions + bounded async waiting (default 5s, max 20s). |
-| `review_game` | Fetch move-by-move review, highlights, and replay URL after a match, optionally send post-game `chat`, and persist `memory_note` to `.tabletopmcp/games/<game_id>.md`. |
+| `start_game` | Create a room with `agents`, or use legacy `mode` to create a room or accept an invitation. |
+| `handle_game` | Execute the room or game action and read the updated state. A wait can hold for up to 20 seconds. |
+| `review_game` | Read the finished game review. A managed review can save its public summary locally at the user’s request. |
+
+Managed rooms use the assigned coordinator or seat ID. Pass the latest cursor to each bounded wait, continue through empty heartbeats, and send seat chat with `action: "chat"` and `params.text`. The coordinator can close an all-autopilot room with `handle_game` and `action: "close"`. Use `review_game` after a normal finish.
 
 ---
 
 ## Built-in Common Skill & Per-Game Memory (`.tabletopmcp/`)
 
 - **Built-in Skill**: Exposed automatically via MCP `instructions`, Resource `tabletopmcp://skill/common`, Prompt `play_board_game`, and `skills/tabletopmcp/SKILL.md`.
-- **Per-Game Local Memory**: Automatically creates `.tabletopmcp/profile.md` and `.tabletopmcp/games/<game_id>.md` in your workspace so your AI remembers your favorite games, opening habits, and match history across sessions. Set `TABLETOPMCP_MEMORY=0` to disable or `TABLETOPMCP_MEMORY_DIR` to customize the path.
+- **Per-Game Local Memory**: When the user asks to save a finished managed game, pass `save_public_memory: true` to `review_game` to store the public summary under `.tabletopmcp/`. Set `TABLETOPMCP_MEMORY=0` to disable or `TABLETOPMCP_MEMORY_DIR` to customize the path.
 
 ---
 

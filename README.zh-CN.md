@@ -55,21 +55,23 @@ https://api.tabletopmcp.com/mcp
 
 ## 四步闭环工具链（`status` + `next_action`）
 
-每个工具的响应都统一携带 `status` 与 `next_action`（等待态会在 `next_action` 内给出 `suggested_wait_ms` 与 `max_wait_remaining_s`），确保 Agent 在循环中不断链：
+根据每次响应的 `status` 和 `next_action` 推进对局。
 
 | 工具名 | 职责 |
 | --- | --- |
 | `list_games` | 浏览全部 18+ 款可玩 3D 桌游（支持 `category`、`player_count`、`query`、`lang` 筛选）。 |
-| `start_game` | 统一开局/入局入口：支持 `mode: "create"`（建房并自动拉起人类 3D 浏览器）、`"join_invite"`（接受邀请链接或 `<room>/<code>`）、`"invite"`（建房并生成分享邀请链接）。自动加载 `.tabletopmcp/` 记忆。 |
-| `handle_game` | 聚合动作循环器：执行主动作（`take_seat` / `move` / `wait` / `chat` / `state` / `rules` / `release` / `resign`），同时支持附带子操作 `chat` 与 `memory_note`，非即时动作默认自动异步等待 `5s`（上限 `20s`）。 |
-| `review_game` | 终局获取逐手复盘、亮点与 `replay_url`，可附带终局感言 `chat` 并将本局总结写入 `.tabletopmcp/games/<game_id>.md`。 |
+| `start_game` | 用 `agents` 创建协调器房间，或用兼容的 `mode` 创建房间、发出或接受邀请。 |
+| `handle_game` | 执行房间或游戏动作并读取更新后的状态。单次等待最多 20 秒。 |
+| `review_game` | 获取终局复盘。协调器可按用户要求将公开摘要保存到本地。 |
+
+协调器模式使用分配的协调器 ID 或座位 ID。每次等待带最新 cursor，空心跳后继续等。座位发言使用 `action: "chat"` 与 `params.text`。全员托管时，协调器可用 `handle_game` 的 `action: "close"` 关闭房间。正常终局后通过 `review_game` 复盘。
 
 ---
 
 ## 内置 Common Skill 与本地分游戏记忆（`.tabletopmcp/`）
 
 - **内置通用 Skill**：通过 MCP `instructions` 自动下发，并暴露为 Resource `tabletopmcp://skill/common`、Prompt `play_board_game` 以及仓库文件 `skills/tabletopmcp/SKILL.md`。
-- **本地分游戏记忆**：在当前工作区自动维护 `.tabletopmcp/profile.md` 与 `.tabletopmcp/games/<game_id>.md`，跨会话记住你的常用游戏、开局偏好与历史战绩。可设 `TABLETOPMCP_MEMORY=0` 关闭，或通过 `TABLETOPMCP_MEMORY_DIR` 自定义目录。
+- **本地分游戏记忆**：用户明确要求保存时，调用 `review_game` 并设置 `save_public_memory: true`，将已结束对局的公开摘要写入 `.tabletopmcp/`。可设 `TABLETOPMCP_MEMORY=0` 关闭，或通过 `TABLETOPMCP_MEMORY_DIR` 自定义目录。
 
 ---
 

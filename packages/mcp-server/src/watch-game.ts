@@ -2,7 +2,17 @@ export interface ManagedGameProgress {
   status: string;
   cursor?: string;
   next_action: { kind?: string; action: string };
-  wait?: { reason: string; server_time_ms: number; deadline_ms?: number };
+  deadline_ms?: number;
+  revision?: number;
+  view?: unknown;
+  agent_context?: unknown;
+  player_chat?: { seq: number; seat: number; text: string; elapsed_ms: number }[];
+  wait?: {
+    reason: 'heartbeat' | 'chat' | 'state_change';
+    server_time_ms: number;
+    deadline_ms?: number;
+    next_seq?: number;
+  };
   public_progress?: { all_on_autopilot?: boolean };
   error?: { code: string; message?: string };
 }

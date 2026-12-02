@@ -1,4 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { version } from '../package.json';
 
 export interface RemoteClientOptions {
   apiUrl: string;
@@ -24,7 +25,7 @@ export class RemoteMcpClient {
     const base = options.apiUrl.replace(/\/+$/u, '');
     this.endpoint = base.endsWith('/mcp') ? base : `${base}/mcp`;
     this.apiKey = options.apiKey?.trim() || undefined;
-    this.userAgent = options.userAgent ?? 'tabletopmcp-server/0.1.0';
+    this.userAgent = options.userAgent ?? `tabletopmcp-server/${version}`;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 

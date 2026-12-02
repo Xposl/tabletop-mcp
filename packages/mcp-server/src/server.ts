@@ -11,6 +11,7 @@ import {
   ReadResourceRequestSchema,
   type CallToolResult,
 } from '@modelcontextprotocol/sdk/types.js';
+import { version } from '../package.json';
 import { isSafeBrowserUrl } from './browser.js';
 import { isRecord, savePublicMemory } from './memory.js';
 import { RemoteMcpClient } from './remote.js';
@@ -60,7 +61,7 @@ export function createTabletopMcpServer(options: TabletopMcpServerOptions = {}):
     fetchImpl: options.fetchImpl,
   });
   const server = new Server(
-    { name: '@tabletopmcp/server', version: '0.1.0' },
+    { name: '@tabletopmcp/server', version },
     {
       capabilities: { tools: {}, resources: {}, prompts: {} },
       instructions: COMMON_SKILL_MARKDOWN,
