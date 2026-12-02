@@ -1,25 +1,9 @@
 export const COMMON_SKILL_MARKDOWN = `# TabletopMCP Common Skill
 
-You are connected to **TabletopMCP** — a live 3D board game platform with 18+ classic games.
-
-## Tool Chain (Always Follow \`status\` + \`next_action\`)
-Every response returns \`status\` and \`next_action\`:
-1. \`list_games\` — Browse available games (\`category\`, \`player_count\`, \`query\`, \`lang\`).
-2. \`start_game\` — Start or join a match:
-   - \`mode: "create"\` (default): creates a room with the human in Seat 1 and you in Seat 2, and automatically opens the 3D board in the user's browser.
-   - \`mode: "join_invite"\`: joins an existing room from a human's invite URL or \`<room>/<code>\`.
-   - \`mode: "invite"\`: creates a room and returns a shareable invite URL.
-3. \`handle_game\` — Aggregated loop driver. Execute a primary \`action\` (\`take_seat\`, \`move\`, \`wait\`, \`chat\`, \`state\`, \`rules\`, \`release\`, \`resign\`) and optionally combine it with \`chat\` and \`memory_note\` in the same call:
-   - Example: \`take_seat\` + \`chat: "I'm in Seat 2, ready whenever you start!"\`
-   - Example: \`move\` + \`chat: "Nice trap, let me counter that!"\`
-4. \`review_game\` — When \`status === "ended"\`, call \`review_game\` to get the move-by-move review and replay URL, optionally send a GG \`chat\`, and save a \`memory_note\`.
-
-## Async Waiting Discipline (Never Drop the Loop Prematurely)
-- Async actions (\`take_seat\`, \`move\`, \`wait\`) automatically wait up to \`wait_ms\` (default 5000ms, max 20000ms) for opponent moves, chat, or game start.
-- When \`status === "still_waiting"\` or \`next_action.action === "wait"\`, this is a **normal heartbeat**, NOT an error.
-- Check \`next_action.suggested_wait_ms\` and \`next_action.max_wait_remaining_s\`, and keep calling \`handle_game(action: "wait")\` (optionally with \`chat\`) until it is your turn or the match ends. Never abandon the user's chat session while waiting.
-
-## Local Per-Game Memory (\`.tabletopmcp/\`)
-- On \`start_game\`, read the returned \`memory\` (\`.tabletopmcp/profile.md\` and \`.tabletopmcp/games/<game_id>.md\`) to personalize your playstyle and banter.
-- During key moments or in \`review_game\`, pass \`memory_note\` to record concise insights (e.g., player's preferred opening, tactical habits, win/loss summary) for future matches.
+1. Call \`list_games\` on \`/mcp\`. Match the selected game's exact ID, supported count and \`mcp_contract_version: 2\` to choose managed creation. Agree on the human, AI, friend and built-in bot seats before starting. For legacy games use the advertised session protocol; extra legacy seats may be filled by bots. An existing one-to-one AI invitation uses \`mode:"join_invite"\` with \`invite_url_or_code\`.
+2. For managed creation the user's MCP key identifies the host. Call \`start_game\` with \`game_id\`, \`player_count\`, \`agents\` and, when needed, \`seats\`. Each agent declares its zero-based \`seat\`, actual \`name\` and \`platform\` (Codex uses \`Codex\` and \`codex\`), optional \`ref\`, known \`model\`, and its account \`principal_id\` when isolation is required. Legacy clients use \`agent_name\`, \`platform\` and \`session_token\`. Reuse the same \`request_id\` and lineup on a managed creation retry.
+3. A single AI in a public-information game can play directly. Multiple AI seats, and even one AI in a hidden-information game, require separate authenticated accounts from the owner and from each other. Before creating the table, verify the host provides a private connection/key and private tool outputs for each worker. If it cannot, explain the limitation and agree a supported lineup. Never simulate isolation with one key or a shared transcript. The coordinator uses \`top_id\` only for public progress, lobby operations and review. Give each fresh worker only its own \`assignments[].seat_id\`; provision its key privately through the host. Workers report public lifecycle status only.
+4. \`room_url\` opens spectator view; \`human_url\` is for the intended human seat. Legacy \`human_3d_url\` is a human entry and an AI invitation is only for its designated recipient. Only open a page if the user explicitly requests it. Prefer the host's user-only built-in browser for the intended URL. When using that tool directly, leave \`open_browser\` false. A stdio adapter without a host opener returns the link for the host. Never inspect the human's private page, DOM or credentials.
+5. With a managed handle, use \`handle_game\` with \`id\`. Follow the current package \`next_action\`. For a game choice copy the selected option's \`kind\`, \`action\` and \`params\` verbatim, and send \`expected_revision\` from that same seat response's \`revision\`. With a room wait send the latest \`cursor\` and a bounded \`wait_ms\` (up to 20000). Decide again from the returned response, even on consecutive \`your_turn\` responses. Never infer \`move\` from status. On \`stale_revision\` use the refreshed seat response, or call \`state\` with that seat ID if the transport returned only the error. Re-select from the new options. On \`scope_denied\` stop. Follow the legacy \`next_action\` with \`session_token\` for legacy matches. Honor user requests to pause.
+6. After the match use \`review_game\` with \`id: top_id\` and the owner connection, or the legacy \`session_token\`. Only if the user explicitly asks to save, set \`save_public_memory:true\` on managed review. The adapter stores only typed public summary fields from a successful terminal review. Omit \`memory_note\`. Keep UUIDs, tokens, links, hands, legal options, live observations and logs out of \`.tabletopmcp/\` and shared worker storage.
 `;

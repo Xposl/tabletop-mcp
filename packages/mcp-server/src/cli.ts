@@ -6,6 +6,7 @@ async function main(): Promise<void> {
   const server = createTabletopMcpServer({
     apiUrl: process.env.TABLETOPMCP_API_URL || DEFAULT_API_URL,
     apiKey: process.env.TABLETOPMCP_API_KEY,
+    isolatedWorkers: process.env.TABLETOPMCP_ISOLATED_WORKERS === '1',
     autoOpenBrowser: process.env.TABLETOPMCP_OPEN_BROWSER !== '0',
     enableMemory: process.env.TABLETOPMCP_MEMORY !== '0',
     memoryDir: process.env.TABLETOPMCP_MEMORY_DIR || undefined,

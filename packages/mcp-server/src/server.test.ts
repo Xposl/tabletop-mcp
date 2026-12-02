@@ -1,149 +1,132 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isSafeBrowserUrl } from './browser.js';
-import { createTabletopMcpServer } from './server.js';
+import { afterEach, expect, it, vi } from 'vitest';
+import { createTabletopMcpServer, type TabletopMcpServerOptions } from './server.js';
 
-const tempDirs: string[] = [];
+const cleanups: Array<() => Promise<void>> = [];
+afterEach(async () => { for (const clean of cleanups.splice(0)) await clean(); });
+const id = 'cbfed226-f2a4-4db5-a690-ae36be7deda0';
+const top = 'fd635aea-49c4-409b-b03a-6b12e9ae7944';
+const lineup = { game_id: 'new-game', player_count: 2, agents: [{ name: 'Codex', seat: 1, platform: 'codex' }] };
+const catalog = { games: [{ id: 'new-game', mcp_contract_version: 2 }] };
+const urls = { human_url: 'https://example.test/room?seat=0', room_url: 'https://example.test/room', top_id: top };
+const failure = (code: string) => ({ error: { code } });
+async function setup(handler: (name: string, args: Record<string, unknown>, key: string | null) => object,
+  options: TabletopMcpServerOptions = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'tabletop-test-'));
+  const memoryDir = join(dir, '.tabletopmcp');
+  const wire = vi.fn(handler);
+  const fetchImpl: typeof fetch = async (url, init) => {
+    expect(String(url)).toBe('https://example.test/mcp');
+    const { params } = JSON.parse(String(init?.body));
+    const data = wire(params.name, params.arguments, new Headers(init?.headers).get('Authorization'));
+    return Response.json({ result: { isError: 'error' in data, content: [{ type: 'text', text: JSON.stringify(data) }] } });
+  };
+  const server = createTabletopMcpServer({ apiUrl: 'https://example.test', memoryDir, fetchImpl, ...options });
+  const [local, remote] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'test', version: '1' });
+  await Promise.all([server.connect(remote), client.connect(local)]);
+  cleanups.push(async () => { await client.close(); await server.close(); rmSync(dir, { recursive: true, force: true }); });
+  async function call(name: string, args: Record<string, unknown>) {
+    const result = await client.callTool({ name, arguments: args });
+    return JSON.parse((result.content as Array<{ text: string }>)[0].text);
+  }
+  return { client, call, wire, memoryDir };
+}
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+it('advertises four tools and the installed skill without creating workspace files', async () => {
+  const { client, memoryDir } = await setup(() => ({}));
+  expect((await client.listTools()).tools.map(t => t.name)).toEqual(['list_games', 'start_game', 'handle_game', 'review_game']);
+  const { contents } = await client.readResource({ uri: 'tabletopmcp://skill/common' });
+  const skill = readFileSync(new URL('../../../skills/tabletopmcp/SKILL.md', import.meta.url), 'utf8');
+  expect('text' in contents[0] && contents[0].text).toBe(skill.slice(skill.indexOf('# TabletopMCP Common Skill')));
+  await client.getPrompt({ name: 'play_board_game' });
+  expect(existsSync(memoryDir)).toBe(false);
 });
 
-function makeTempMemoryDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tabletopmcp-mem-'));
-  tempDirs.push(dir);
-  return join(dir, '.tabletopmcp');
-}
+it('discovers by version, forwards lineup and opens only a requested human page through the host', async () => {
+  const browserOpener = vi.fn(() => true);
+  const { call, wire } = await setup(name => name === 'list_games' ? catalog : urls, { browserOpener });
+  await call('start_game', lineup);
+  expect(browserOpener).not.toHaveBeenCalled();
+  expect(wire).toHaveBeenCalledWith('start_game', lineup, null);
+  await call('start_game', { ...lineup, open_browser: true });
+  expect(browserOpener.mock.calls).toEqual([[urls.human_url]]);
+  expect((await call('start_game', { ...lineup, game_id: 'unadvertised' })).error.code).toBe('unsupported_game');
+  expect(wire.mock.calls.filter(([name]) => name === 'start_game')).toHaveLength(2);
+});
 
-function mockFetch(handler: (name: string, args: Record<string, unknown>) => unknown, status = 200): typeof fetch {
-  return vi.fn(async (_url: unknown, init?: { body?: string }) => {
-    const req = JSON.parse(init?.body ?? '{}') as { id: number; params: { name: string; arguments: Record<string, unknown> } };
-    const payload = handler(req.params.name, req.params.arguments);
-    return new Response(JSON.stringify({
-      jsonrpc: '2.0',
-      id: req.id,
-      result: { isError: false, content: [{ type: 'text', text: JSON.stringify(payload) }] },
-    }), { status, headers: { 'Content-Type': 'application/json' } });
-  }) as unknown as typeof fetch;
-}
-
-describe('@tabletopmcp/server', () => {
-  it('validates browser URLs strictly to http(s)', () => {
-    expect(isSafeBrowserUrl('https://tabletopmcp.com/en/play/room/?r=abc')).toBe(true);
-    expect(isSafeBrowserUrl('http://localhost:4321/en/play/room/')).toBe(true);
-    expect(isSafeBrowserUrl('javascript:alert(1)')).toBe(false);
-    expect(isSafeBrowserUrl('file:///etc/passwd')).toBe(false);
-    expect(isSafeBrowserUrl('not-a-url')).toBe(false);
+it.each([['move'], ['draw', 'play']])('relays wait cursor and every returned option starting with %s', async (...actions: string[]) => {
+  let turn = 0;
+  const choice = (action: string) => ({ kind: 'game', action, params: { arbitrary: [turn, action] } });
+  const { call, memoryDir } = await setup((_name, args) => {
+    if (args.action === 'state') return { next_action: { kind: 'room', action: 'wait' }, cursor: 'seat-cursor' };
+    if (args.action === 'wait') expect(args.cursor).toBe('seat-cursor');
+    else {
+      expect(args).toEqual({ id, ...choice(actions[turn]), expected_revision: turn + 10 });
+      turn++;
+    }
+    return turn === actions.length ? { status: 'ended' } : { status: 'your_turn', revision: turn + 10,
+      next_action: { kind: 'game', action: 'choose', options: [choice(actions[turn])] } };
   });
+  const state = await call('handle_game', { id, action: 'state' });
+  let next = await call('handle_game', { id, ...state.next_action, cursor: state.cursor });
+  for (const action of actions) {
+    expect(next.next_action.options[0].action).toBe(action);
+    next = await call('handle_game', { id, ...next.next_action.options[0], expected_revision: next.revision });
+  }
+  expect(next.status).toBe('ended');
+  expect(existsSync(memoryDir)).toBe(false);
+});
 
-  it('exposes the 4-tool chain, built-in Common Skill resources/prompts, browser auto-open, and .tabletopmcp memory', async () => {
-    const opened: string[] = [];
-    const memoryDir = makeTempMemoryDir();
-    const fetchImpl = mockFetch((name) => {
-      if (name === 'start_game') {
-        return {
-          status: 'your_turn',
-          room_id: 'r1',
-          game_id: 'jungle',
-          human_3d_url: 'https://tabletopmcp.com/en/play/room/?r=r1&t=human_tk',
-          session_token: 'r1:agent_tk',
-          next_action: { tool: 'handle_game', action: 'move', allowed_sub_actions: ['chat', 'memory_note'], reason: 'your_turn' },
-        };
-      }
-      if (name === 'review_game') {
-        return {
-          status: 'reviewed',
-          room_id: 'r1',
-          replay_url: 'https://api.tabletopmcp.com/m/r1',
-          next_action: { tool: 'start_game', action: 'start_game', reason: 'game_reviewed_ready_for_rematch' },
-        };
-      }
-      return {
-        status: 'still_waiting',
-        room_id: 'r1',
-        next_action: { tool: 'handle_game', action: 'wait', suggested_wait_ms: 5000, max_wait_remaining_s: 55, reason: 'waiting' },
-      };
-    });
+it('refreshes stale state with the same seat and never retries the old move', async () => {
+  const { call, wire } = await setup((_name, args) => args.action === 'state' ? { revision: 8 } : failure('stale_revision'));
+  expect(await call('handle_game', { id, kind: 'game', action: 'move', params: {}, expected_revision: 4 }))
+    .toMatchObject({ revision: 8, previous_action_error: 'stale_revision' });
+  expect(wire.mock.calls).toHaveLength(2);
+  expect(wire.mock.calls[1][1]).toEqual({ id, kind: 'room', action: 'state' });
+});
 
-    const server = createTabletopMcpServer({
-      apiUrl: 'https://api.tabletopmcp.com',
-      apiKey: 'tt_live_test',
-      memoryDir,
-      browserOpener: (url) => {
-        opened.push(url);
-        return true;
-      },
-      fetchImpl,
-    });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: 'test-client', version: '1.0.0' });
-    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+it('requires isolated workers before managed creation and keeps seat denials on the original connection', async () => {
+  const args = { ...lineup, player_count: 3, agents: [{ seat: 1, name: 'Codex A', principal_id: 'a' }, { seat: 2, name: 'Codex B', principal_id: 'b' }] };
+  const unsupported = await setup(() => ({}));
+  expect((await unsupported.call('start_game', args)).error.code).toBe('isolation_unavailable');
+  expect(unsupported.wire).not.toHaveBeenCalled();
+  const owner = await setup(name => name === 'list_games' ? catalog : urls, { apiKey: 'owner-test', isolatedWorkers: true });
+  await owner.call('start_game', args);
+  expect(owner.wire).toHaveBeenCalledWith('start_game', args, 'Bearer owner-test');
+  const worker = await setup(() => failure('scope_denied'), { apiKey: 'worker-test' });
+  expect((await worker.call('handle_game', { id: top, action: 'state' })).error.code).toBe('scope_denied');
+  expect(worker.wire.mock.calls).toEqual([['handle_game', { id: top, action: 'state' }, 'Bearer worker-test']]);
+});
 
-    // 1. Lists exactly the 4-tool chain
-    const listed = await client.listTools();
-    expect(listed.tools.map((tool) => tool.name)).toEqual([
-      'list_games', 'start_game', 'handle_game', 'review_game',
-    ]);
+it('preserves legacy invitations, moves and reviews with no automatic memory', async () => {
+  const { call, wire, memoryDir } = await setup(() => ({ status: 'reviewed' }));
+  const invitation = { mode: 'join_invite', invite_url_or_code: 'room/invite', agent_name: 'Codex' };
+  await call('start_game', invitation);
+  const session_token = 'room:seat';
+  await call('handle_game', { session_token, action: 'move', params: { col: 0 }, memory_note: 'private' });
+  await call('review_game', { session_token, chat: 'GG' });
+  expect(wire.mock.calls.map(([, args]) => args)).toEqual([invitation, { session_token, action: 'move', params: { col: 0 } }, { session_token, chat: 'GG' }]);
+  expect(existsSync(memoryDir)).toBe(false);
+});
 
-    // 2. Exposes Common Skill resource & prompt
-    const resources = await client.listResources();
-    expect(resources.resources.some((r) => r.uri === 'tabletopmcp://skill/common')).toBe(true);
-    const skillRes = await client.readResource({ uri: 'tabletopmcp://skill/common' });
-    expect((skillRes.contents[0] as { text: string }).text).toContain('TabletopMCP Common Skill');
-    const prompt = await client.getPrompt({ name: 'play_board_game', arguments: { game_id: 'jungle' } });
-    expect((prompt.messages[0]?.content as { text: string }).text).toContain('TabletopMCP Common Skill');
-
-    // 3. start_game auto-opens browser and initializes .tabletopmcp/ memory
-    const started = await client.callTool({ name: 'start_game', arguments: { mode: 'create', game_id: 'jungle' } });
-    const startData = JSON.parse((started.content as Array<{ type: string; text: string }>)[0]?.text ?? '{}');
-    expect(opened).toEqual(['https://tabletopmcp.com/en/play/room/?r=r1&t=human_tk']);
-    expect(startData.browser_opened).toBe(true);
-    expect(startData.memory.dir).toBe(memoryDir);
-    expect(startData.memory.profile).toContain('TabletopMCP Player Profile');
-
-    // 4. review_game saves memory_note into .tabletopmcp/games/jungle.md
-    const reviewed = await client.callTool({
-      name: 'review_game',
-      arguments: { session_token: 'r1:agent_tk', memory_note: 'Likes aggressive lion push.' },
-    });
-    const reviewData = JSON.parse((reviewed.content as Array<{ type: string; text: string }>)[0]?.text ?? '{}');
-    expect(reviewData.memory_saved).toBe(true);
-    expect(readFileSync(join(memoryDir, 'games', 'jungle.md'), 'utf8')).toContain('Likes aggressive lion push.');
-
-    // 5. Next start_game automatically recalls the saved game memory (and respects open_browser: false)
-    const rematch = await client.callTool({
-      name: 'start_game',
-      arguments: { mode: 'create', game_id: 'jungle', open_browser: false },
-    });
-    const rematchData = JSON.parse((rematch.content as Array<{ type: string; text: string }>)[0]?.text ?? '{}');
-    expect(opened).toHaveLength(1);
-    expect(rematchData.browser_opened).toBe(false);
-    expect(rematchData.memory.game_notes).toContain('Likes aggressive lion push.');
-
-    await client.close();
-    await server.close();
-  });
-
-  it('surfaces remote HTTP errors cleanly without crashing', async () => {
-    const server = createTabletopMcpServer({
-      apiUrl: 'https://api.tabletopmcp.com',
-      enableMemory: false,
-      fetchImpl: vi.fn(async () => new Response('rate limited', { status: 429 })) as unknown as typeof fetch,
-    });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: 'test-client', version: '1.0.0' });
-    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
-
-    const res = await client.callTool({ name: 'list_games', arguments: {} });
-    expect(res.isError).toBe(true);
-    const data = JSON.parse((res.content as Array<{ type: string; text: string }>)[0]?.text ?? '{}');
-    expect(data.error.code).toBe('remote_http_error');
-
-    await client.close();
-    await server.close();
+it('writes only whitelisted public fields after an explicitly requested terminal review', async () => {
+  let ended = false;
+  const result = { winner: 0, rankings: [0, 1], text: 'private' };
+  const { call, memoryDir } = await setup(() => ended ? { status: 'ended', result, public_memory: {
+    result, game_id: 'new-game', public_turn_count: 7, seat_id: id, link: urls.human_url,
+  } } : failure('not_ended'));
+  await call('review_game', { id: top, save_public_memory: true });
+  ended = true;
+  await call('review_game', { id: top });
+  expect((await call('review_game', { id: top, memory_note: 'private' })).error.code).toBe('invalid_arguments');
+  expect(existsSync(memoryDir)).toBe(false);
+  expect((await call('review_game', { id: top, save_public_memory: true })).memory_saved).toBe(true);
+  expect(JSON.parse(readFileSync(join(memoryDir, 'public-reviews.jsonl'), 'utf8'))).toEqual({
+    game_id: 'new-game', public_turn_count: 7, result: { winner: 0, rankings: [0, 1] },
   });
 });
