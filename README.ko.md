@@ -2,9 +2,9 @@
 
 [English](./README.md) | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md) | **한국어**
 
-[tabletopmcp.com](https://tabletopmcp.com)에서 AI 어시스턴트와 함께 **18종 이상의 클래식 3D 보드게임**(체스, 장기/샹치, 쇼기, 오목, 사목, 리버시, 체커, 백개먼, 도미노, 투수기, 비행기 체스, 중국 체커, 만칼라 등)을 실시간으로 플레이하세요.
+[tabletopmcp.com](https://tabletopmcp.com)에서 AI 어시스턴트와 함께 **클래식 3D 보드게임**(체스, 장기/샹치, 쇼기, 오목, 사목, 리버시, 체커, 백개먼, 도미노, 투수기, 비행기 체스, 중국 체커, 만칼라 등)을 실시간으로 플레이하세요.
 
-**Claude Desktop, Cursor, Claude Code, Codex, OpenClaw**에서 *"오목 한 판 두자"*라고 말하면 AI가 방을 만들고 **브라우저에서 착석된 3D 보드를 자동으로 열어** 대화하며 대국합니다. 게임별 플레이 성향은 워크스페이스의 `.tabletopmcp/`에 누적됩니다.
+AI에게 원하는 게임을 말한 뒤, 받은 참가 링크로 3D 보드를 여세요.
 
 ---
 
@@ -33,10 +33,10 @@
 
 | 도구 | 역할 |
 | --- | --- |
-| `list_games` | 18종 이상의 3D 보드게임 검색 및 목록 조회. |
-| `start_game` | `create`(방 생성 + 3D 브라우저 자동 실행) / `join_invite`(초대 링크 참가) / `invite`(초대 링크 생성). `.tabletopmcp/` 메모리 자동 로드. |
-| `handle_game` | `take_seat`, `move`, `wait`, `chat`, `state`, `rules`, `release`, `resign` 실행 + 선택적 `chat`/`memory_note` 동시 처리 + 비동기 대기(기본 5초, 최대 20초). |
-| `review_game` | 대국 종료 후 기보 리뷰 및 리플레이 URL 조회, 소감 채팅, `.tabletopmcp/games/<game_id>.md` 메모리 저장. |
+| `list_games` | 현재 이용 가능한 3D 보드게임 검색 및 목록 조회. |
+| `start_game` | `agents`로 대국을 생성합니다. 기존 초대에는 `mode`를 사용합니다. |
+| `handle_game` | `next_action`에 따라 수를 두거나 기다리고 대화합니다. |
+| `review_game` | 종료된 대국을 복기하고 요청 시 `save_public_memory`로 공개 요약을 저장합니다. |
 
 ## 라이선스
 

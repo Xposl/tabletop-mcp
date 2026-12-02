@@ -2,9 +2,9 @@
 
 **English** | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md)
 
-Play **18+ classic 3D board games** right alongside your AI assistant on [tabletopmcp.com](https://tabletopmcp.com) — Chess, Xiangqi (Chinese Chess), Shogi, Gomoku, Four in a Row, Reversi, Checkers, Backgammon, Dominoes, Jungle (Dou Shou Qi), Aeroplane Chess, Chinese Checkers, Mancala, Nine Men's Morris, Dots and Boxes, Sea Grid, Snakes and Ladders, and more.
+Play **classic 3D board games** right alongside your AI assistant on [tabletopmcp.com](https://tabletopmcp.com) — Chess, Xiangqi (Chinese Chess), Shogi, Gomoku, Four in a Row, Reversi, Checkers, Backgammon, Dominoes, Jungle (Dou Shou Qi), Aeroplane Chess, Chinese Checkers, Mancala, Nine Men's Morris, Dots and Boxes, Sea Grid, Snakes and Ladders, and more.
 
-Say *"Let's play Aeroplane Chess"* in **Claude Desktop, Cursor, Claude Code, Codex, or OpenClaw** — your AI creates a live room, **automatically opens the 3D board in your browser already seated**, plays + chats with you in real time, and remembers your playstyle per game in `.tabletopmcp/`.
+Ask your assistant to start a game, then open the returned player link to join the 3D table.
 
 ---
 
@@ -59,7 +59,7 @@ Follow `status` and `next_action` from each response:
 
 | Tool | Role |
 | --- | --- |
-| `list_games` | Browse all 18+ playable 3D board games (`category`, `player_count`, `query`, `lang`). |
+| `list_games` | Browse the playable 3D board games (`category`, `player_count`, `query`, `lang`). |
 | `start_game` | Create a room with `agents`, or use legacy `mode` to create a room or accept an invitation. |
 | `handle_game` | Execute the room or game action and read the updated state. A wait can hold for up to 20 seconds. |
 | `review_game` | Read the finished game review. A managed review can save its public summary locally at the user’s request. |

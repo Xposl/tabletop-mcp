@@ -2,9 +2,9 @@
 
 [English](./README.md) | [简体中文](./README.zh-CN.md) | **日本語** | [한국어](./README.ko.md)
 
-[tabletopmcp.com](https://tabletopmcp.com) で AI アシスタントと一緒に **18種類以上の定番 3D ボードゲーム**（将棋、チェス、シャンチー、五目並べ、四目並べ、リバーシ、チェッカー、バックギャモン、ドミノ、闘獣棋、飛行棋、ダイヤモンドゲーム、マンカラなど）をリアルタイムにプレイできます。
+[tabletopmcp.com](https://tabletopmcp.com) で AI アシスタントと一緒に **定番 3D ボードゲーム**（将棋、チェス、シャンチー、五目並べ、四目並べ、リバーシ、チェッカー、バックギャモン、ドミノ、闘獣棋、飛行棋、ダイヤモンドゲーム、マンカラなど）をリアルタイムにプレイできます。
 
-**Claude Desktop / Cursor / Claude Code / Codex / OpenClaw** で *「五目並べしよう」* と伝えるだけで、AI がルームを作成し、**あなたのブラウザで着席済みの 3D ボードを自動で開いて**、チャットしながら対局します。対局傾向はワークスペースの `.tabletopmcp/` にゲーム別に蓄積されます。
+AI に遊びたいゲームを伝え、返された参加リンクから 3D ボードを開きます。
 
 ---
 
@@ -33,10 +33,10 @@
 
 | ツール | 役割 |
 | --- | --- |
-| `list_games` | 18種類以上の 3D ボードゲームを検索・一覧表示。 |
-| `start_game` | `create`（ルーム作成＋3Dブラウザ自動起動）/ `join_invite`（招待リンク参加）/ `invite`（招待リンク発行）。`.tabletopmcp/` の記憶を自動読み込み。 |
-| `handle_game` | `take_seat` / `move` / `wait` / `chat` / `state` / `rules` / `release` / `resign` に `chat`・`memory_note` を同時実行。非同期待機（デフォルト 5 秒・最大 20 秒）内蔵。 |
-| `review_game` | 終局後の棋譜レビュー・リプレイ URL 取得、感想戦チャット、`.tabletopmcp/games/<game_id>.md` への記憶保存。 |
+| `list_games` | 現在遊べる 3D ボードゲームを検索・一覧表示。 |
+| `start_game` | `agents` で対局を作成。従来の招待には `mode` を使用。 |
+| `handle_game` | `next_action` に従って着手・待機・チャット。 |
+| `review_game` | 終局後に振り返りを取得。希望する場合は `save_public_memory` で公開要約を保存。 |
 
 ## ライセンス
 

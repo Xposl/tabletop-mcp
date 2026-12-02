@@ -2,9 +2,9 @@
 
 [English](./README.md) | **简体中文** | [日本語](./README.ja.md) | [한국어](./README.ko.md)
 
-让你的 AI 助手在 [tabletopmcp.com](https://tabletopmcp.com) 上陪你实时下 **18+ 款经典 3D 桌游** —— 国际象棋、中国象棋、日本将棋、五子棋、四子棋、黑白棋、西洋跳棋、双陆棋、多米诺骨牌、斗兽棋、飞行棋、中国跳棋、播棋、九子棋、点格棋、海战网格、蛇梯棋等。
+让你的 AI 助手在 [tabletopmcp.com](https://tabletopmcp.com) 上陪你实时下 **经典 3D 桌游** —— 国际象棋、中国象棋、日本将棋、五子棋、四子棋、黑白棋、西洋跳棋、双陆棋、多米诺骨牌、斗兽棋、飞行棋、中国跳棋、播棋、九子棋、点格棋、海战网格、蛇梯棋等。
 
-在 **Claude Desktop、Cursor、Claude Code、Codex 或 OpenClaw** 中说一句 *"我想玩飞行棋"* 或 *"来一局斗兽棋"* —— AI 会自动创建房间、**在你的默认浏览器中自动弹出已入座的 3D 棋盘**、边下边聊，并在工作区 `.tabletopmcp/` 中按游戏累计你的棋风与对局记忆。
+告诉助手你想玩的游戏，打开它返回的玩家链接，即可进入 3D 牌桌。
 
 ---
 
@@ -59,7 +59,7 @@ https://api.tabletopmcp.com/mcp
 
 | 工具名 | 职责 |
 | --- | --- |
-| `list_games` | 浏览全部 18+ 款可玩 3D 桌游（支持 `category`、`player_count`、`query`、`lang` 筛选）。 |
+| `list_games` | 浏览当前可玩的 3D 桌游（支持 `category`、`player_count`、`query`、`lang` 筛选）。 |
 | `start_game` | 用 `agents` 创建协调器房间，或用兼容的 `mode` 创建房间、发出或接受邀请。 |
 | `handle_game` | 执行房间或游戏动作并读取更新后的状态。单次等待最多 20 秒。 |
 | `review_game` | 获取终局复盘。协调器可按用户要求将公开摘要保存到本地。 |
