@@ -37,9 +37,12 @@ async function setup(handler: (name: string, args: Record<string, unknown>, key:
   return { client, call, wire, memoryDir };
 }
 
-it('advertises four tools and the installed skill without creating workspace files', async () => {
+it('advertises game and editor tools and the installed skill without creating workspace files', async () => {
   const { client, memoryDir } = await setup(() => ({}));
-  expect((await client.listTools()).tools.map(t => t.name)).toEqual(['list_games', 'start_game', 'handle_game', 'review_game']);
+  expect((await client.listTools()).tools.map(t => t.name)).toEqual([
+    'list_games', 'start_game', 'handle_game', 'review_game',
+    'read_editor', 'write_editor', 'publish_editor',
+  ]);
   const { contents } = await client.readResource({ uri: 'tabletopmcp://skill/common' });
   const skill = readFileSync(new URL('../../../skills/tabletopmcp/SKILL.md', import.meta.url), 'utf8');
   expect('text' in contents[0] && contents[0].text).toBe(skill.slice(skill.indexOf('# TabletopMCP Common Skill')));
@@ -129,4 +132,19 @@ it('writes only whitelisted public fields after an explicitly requested terminal
   expect(JSON.parse(readFileSync(join(memoryDir, 'public-reviews.jsonl'), 'utf8'))).toEqual({
     game_id: 'new-game', public_turn_count: 7, result: { winner: 0, rankings: [0, 1] },
   });
+});
+
+it('forwards read_editor, write_editor, and publish_editor with the owner key', async () => {
+  const editor_id = 'a'.repeat(32);
+  const { call, wire } = await setup(name => ({ status: 'ok', tool: name }), { apiKey: 'owner-key' });
+  const writeArgs = { editor_id, revision: 1, title: 'Study', setup: { turn: 0, pieces: [] }, moves: [] };
+  const pubArgs = { editor_id, revision: 2, ply: 0, start: true };
+  expect(await call('read_editor', { editor_id })).toEqual({ status: 'ok', tool: 'read_editor' });
+  expect(await call('write_editor', writeArgs)).toEqual({ status: 'ok', tool: 'write_editor' });
+  expect(await call('publish_editor', pubArgs)).toEqual({ status: 'ok', tool: 'publish_editor' });
+  expect(wire.mock.calls).toEqual([
+    ['read_editor', { editor_id }, 'Bearer owner-key'],
+    ['write_editor', writeArgs, 'Bearer owner-key'],
+    ['publish_editor', pubArgs, 'Bearer owner-key'],
+  ]);
 });

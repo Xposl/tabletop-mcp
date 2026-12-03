@@ -20,6 +20,10 @@ const platform = text(40);
 const model = text(80);
 const agents = array(object({ ref, seat: integer(0, 11), name: text(24), platform, model, principal_id: text(64) }), 1, 11);
 const seats = array(object({ kind: choices('owner_human', 'friend', 'agent', 'bot'), ref }, ['kind']), 2, 12);
+const editor_id = { ...string, pattern: '^[a-f0-9]{32}$' };
+const editor_revision = integer(1);
+const editor_setup = { type: 'object' as const, additionalProperties: true };
+const editor_moves = array({ type: 'object' as const, additionalProperties: true }, 0, 512);
 const alternative = (...anyOf: ReturnType<typeof object>[]) => ({ type: 'object' as const, anyOf });
 export const TABLETOP_MCP_TOOLS = [
   { name: 'list_games', description: 'Discover games, player counts and per-game mcp_contract_version.',
@@ -42,4 +46,10 @@ export const TABLETOP_MCP_TOOLS = [
   { name: 'review_game', description: 'Read the finished public review with the top ID. Set save_public_memory only for an explicit save request.',
     inputSchema: alternative(object({ id: uuid, save_public_memory: boolean }, ['id']),
       object({ session_token, chat, memory_note: { ...string, maxLength: 500, description: 'Deprecated; ignored locally.' } }, ['session_token'])) },
+  { name: 'read_editor', description: 'Read an authenticated private Free Mode editor draft and optionally preview its position and legal moves.',
+    inputSchema: object({ editor_id, include_preview: boolean }, ['editor_id']) },
+  { name: 'write_editor', description: 'Update an authenticated private Free Mode editor draft with optimistic locking (revision).',
+    inputSchema: object({ editor_id, revision: editor_revision, title: { ...string, maxLength: 80 }, setup: editor_setup, moves: editor_moves }, ['editor_id', 'revision', 'title', 'setup', 'moves']) },
+  { name: 'publish_editor', description: 'Publish an immutable snapshot of a private Free Mode draft at an optional ply cursor. Set start=true to open a playable room.',
+    inputSchema: object({ editor_id, revision: editor_revision, ply: integer(0, 512), start: boolean }, ['editor_id', 'revision']) },
 ];
