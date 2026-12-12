@@ -8,7 +8,8 @@
   "scripts": {
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "release:check": "node --test scripts/npm-release.test.mjs && pnpm typecheck && pnpm test && pnpm build && node scripts/npm-release.mjs pack && node scripts/smoke-package.mjs && node scripts/npm-release.mjs plan"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

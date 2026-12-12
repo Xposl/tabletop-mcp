@@ -1,0 +1,68 @@
+name: Publish MCP to npm
+
+on:
+  push:
+    branches: [main]
+    paths: [packages/mcp-server/package.json]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a new stable version after verification
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install --global pnpm@10.28.2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm release:check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: npm-server
+          path: output/server.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency:
+      group: npm-tabletopmcp-server
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: npm-server
+          path: output
+      - id: plan
+        run: node scripts/npm-release.mjs plan
+      - if: steps.plan.outputs.publish == 'true'
+        working-directory: packages/mcp-server
+        run: npm publish ../../output/server.tgz --registry=https://registry.npmjs.org/ --access public --provenance --ignore-scripts
+      - if: steps.plan.outputs.publish == 'true'
+        run: node scripts/npm-release.mjs verify
