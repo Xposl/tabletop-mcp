@@ -38,6 +38,10 @@ AI에게 원하는 게임을 말한 뒤, 받은 참가 링크로 3D 보드를 �
 | `handle_game` | `next_action`에 따라 수를 두거나 기다리고 대화합니다. |
 | `review_game` | 종료된 대국을 복기하고 요청 시 `save_public_memory`로 공개 요약을 저장합니다. |
 
+대국 중에는 `guide_game`으로 현재 국면을 확인하고, 수를 미리 두어 보거나 강조 표시와 빈자리 확인을 할 수 있습니다.
+
+`my_games`로 진행 중인 대국과 기록을 확인하고 저장된 대국을 재개하거나 본인이 확인한 기록을 삭제할 수 있습니다.
+
 ## 라이선스
 
 MIT © [TabletopMCP](https://tabletopmcp.com)

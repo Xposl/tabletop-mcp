@@ -64,7 +64,11 @@ Follow `status` and `next_action` from each response:
 | `handle_game` | Execute the room or game action and read the updated state. A wait can hold for up to 20 seconds. |
 | `review_game` | Read the finished game review. A managed review can save its public summary locally at the user’s request. |
 
-Managed rooms use the assigned coordinator or seat ID. Pass the latest cursor to each bounded wait, continue through empty heartbeats, and send seat chat with `action: "chat"` and `params.text`. The coordinator can close an all-autopilot room with `handle_game` and `action: "close"`. Use `review_game` after a normal finish.
+For help during play, use `guide_game` to inspect the board, preview a variation, highlight moves or check open seats.
+
+Use `my_games` to list active games, browse history, resume a save or remove a confirmed history item.
+
+Managed rooms use the assigned coordinator or seat ID. Pass the latest cursor to each bounded wait, continue through empty heartbeats, and send seat chat with `action: "chat"` and `params.text`. When all seats are on autopilot, stop polling until a player or agent returns. Only close the room at the user’s request. Use `review_game` after a normal finish.
 
 ---
 

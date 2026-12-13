@@ -64,7 +64,11 @@ https://api.tabletopmcp.com/mcp
 | `handle_game` | 执行房间或游戏动作并读取更新后的状态。单次等待最多 20 秒。 |
 | `review_game` | 获取终局复盘。协调器可按用户要求将公开摘要保存到本地。 |
 
-协调器模式使用分配的协调器 ID 或座位 ID。每次等待带最新 cursor，空心跳后继续等。座位发言使用 `action: "chat"` 与 `params.text`。全员托管时，协调器可用 `handle_game` 的 `action: "close"` 关闭房间。正常终局后通过 `review_game` 复盘。
+对局中可用 `guide_game` 查看局面、试走变化、标注重点或查看空座。试走不会提交实际走法。
+
+用 `my_games` 查询进行中的对局和个人历史、恢复存档或删除本人确认的记录。多人局其他玩家的记录不受影响。
+
+协调器模式使用分配的协调器 ID 或座位 ID。每次等待带最新 cursor，空心跳后继续等。座位发言使用 `action: "chat"` 与 `params.text`。全员托管时停止轮询，等待玩家或外部 Agent 接回。仅在用户要求结束时由协调器执行 `close`。正常终局后通过 `review_game` 复盘。
 
 ---
 

@@ -29,23 +29,41 @@ export class RemoteMcpClient {
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
-  async callTool(name: string, args: Record<string, unknown>): Promise<CallToolResult> {
+  private async request(method: string, params: object, signal?: AbortSignal): Promise<Response> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
       'User-Agent': this.userAgent,
     };
     if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
-    const response = await this.fetchImpl(this.endpoint, {
+    return this.fetchImpl(this.endpoint, {
       method: 'POST',
       headers,
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: this.nextId++,
-        method: 'tools/call',
-        params: { name, arguments: args },
+        method,
+        params,
       }),
+      signal,
     });
+  }
+
+  async optionalTools(): Promise<Set<string>> {
+    const names = new Set<string>();
+    try {
+      const response = await this.request('tools/list', {}, AbortSignal.timeout(3000));
+      if (!response.ok) return names;
+      const data = await response.json() as { result?: { tools?: Array<{ name: string }> } };
+      for (const tool of data.result?.tools ?? []) names.add(tool.name);
+    } catch {
+      // Keep the base tools usable while discovery is unavailable.
+    }
+    return names;
+  }
+
+  async callTool(name: string, args: Record<string, unknown>): Promise<CallToolResult> {
+    const response = await this.request('tools/call', { name, arguments: args });
     const text = await response.text();
     if (!response.ok) {
       return {

@@ -24,8 +24,11 @@ Get a free guest API key at [tabletopmcp.com/en/account/#api-key](https://tablet
 
 - `list_games` — Discover games, supported player counts, and each game’s `mcp_contract_version`.
 - `start_game` — Create a v2 table with `agents`, or use `mode` for legacy rooms and invitations.
-- `handle_game` — Follow `next_action` to play, chat or wait. Continue empty heartbeats with the returned cursor.
+- `handle_game` — Follow `next_action` to play, chat or wait. Stop polling a frozen all-autopilot table. Otherwise continue heartbeats with the returned cursor.
 - `review_game` — Review a finished game. Set `save_public_memory: true` when the user asks to save its public summary.
+- `my_games` (when available on the connected server) — List active games, page through history, resume a save or remove a confirmed history item.
+- `guide_game` — Inspect a table, preview a variation, manage highlights or check open seats.
+- `read_editor`, `write_editor`, `publish_editor` — Read, update or publish a private Free Mode draft.
 
 ## Environment Variables
 

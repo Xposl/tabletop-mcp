@@ -34,3 +34,10 @@ it('rechecks progress after a seat is recovered just before an opted-in close', 
   expect(await watchManagedGame(call, 'owner', { closeOnAutopilot: true })).toMatchObject({ status: 'closed' });
   expect(call.mock.calls.map(([, args]) => args.action)).toEqual(['state', 'close', 'state', 'wait', 'close']);
 });
+
+it('returns a frozen game to the coordinator without polling or closing it', async () => {
+  const frozen = waiting('saved', true);
+  const call = vi.fn<ManagedGameCall>().mockResolvedValueOnce(frozen);
+  expect(await watchManagedGame(call, 'owner')).toEqual(frozen);
+  expect(call).toHaveBeenCalledTimes(1);
+});

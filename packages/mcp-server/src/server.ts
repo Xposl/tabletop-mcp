@@ -68,9 +68,11 @@ export function createTabletopMcpServer(options: TabletopMcpServerOptions = {}):
     },
   );
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: TABLETOP_MCP_TOOLS,
-  }));
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    const available = await client.optionalTools();
+    return { tools: TABLETOP_MCP_TOOLS.filter(({ name }) =>
+      (name !== 'my_games' && name !== 'guide_game') || available.has(name)) };
+  });
 
   const skillUri = 'tabletopmcp://skill/common';
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({
@@ -94,8 +96,7 @@ export function createTabletopMcpServer(options: TabletopMcpServerOptions = {}):
     }
     const args = { ...rawArgs };
     if ('memory_note' in args) {
-      if ('id' in args) return failure('invalid_arguments', 'Managed games do not accept memory_note.');
-      delete args.memory_note;
+      return failure('invalid_arguments', 'memory_note is unsupported. Request save_public_memory on a managed review.');
     }
     if (name === 'start_game' && 'agents' in args) {
       if (!Array.isArray(args.agents) || !args.agents.length || typeof args.game_id !== 'string') {

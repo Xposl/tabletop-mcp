@@ -41,7 +41,8 @@ export async function watchManagedGame(call: ManagedGameCall, id: string, option
       return call('review_game', { id }, signal);
     }
     if (progress.next_action.action !== 'wait') return progress;
-    if (options.closeOnAutopilot && progress.public_progress?.all_on_autopilot) {
+    if (progress.public_progress?.all_on_autopilot) {
+      if (!options.closeOnAutopilot) return progress;
       progress = await handle('close');
       if (progress.error?.code === 'seats_still_controlled') progress = await handle('state');
       continue;

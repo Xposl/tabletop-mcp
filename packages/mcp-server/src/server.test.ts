@@ -21,7 +21,10 @@ async function setup(handler: (name: string, args: Record<string, unknown>, key:
   const wire = vi.fn(handler);
   const fetchImpl: typeof fetch = async (url, init) => {
     expect(String(url)).toBe('https://example.test/mcp');
-    const { params } = JSON.parse(String(init?.body));
+    const { method, params } = JSON.parse(String(init?.body));
+    if (method === 'tools/list') {
+      return Response.json({ result: { tools: [{ name: 'guide_game' }, { name: 'my_games' }] } });
+    }
     const data = wire(params.name, params.arguments, new Headers(init?.headers).get('Authorization'));
     return Response.json({ result: { isError: 'error' in data, content: [{ type: 'text', text: JSON.stringify(data) }] } });
   };
@@ -41,13 +44,30 @@ it('advertises game and editor tools and the installed skill without creating wo
   const { client, memoryDir } = await setup(() => ({}));
   expect((await client.listTools()).tools.map(t => t.name)).toEqual([
     'list_games', 'start_game', 'handle_game', 'review_game',
-    'read_editor', 'write_editor', 'publish_editor',
+    'my_games', 'guide_game', 'read_editor', 'write_editor', 'publish_editor',
   ]);
   const { contents } = await client.readResource({ uri: 'tabletopmcp://skill/common' });
   const skill = readFileSync(new URL('../../../skills/tabletopmcp/SKILL.md', import.meta.url), 'utf8');
   expect('text' in contents[0] && contents[0].text).toBe(skill.slice(skill.indexOf('# TabletopMCP Common Skill')));
   await client.getPrompt({ name: 'play_board_game' });
   expect(existsSync(memoryDir)).toBe(false);
+});
+
+it('only advertises optional tools available on the connected deployment', async () => {
+  const { client } = await setup(() => ({}), {
+    fetchImpl: async () => Response.json({ result: { tools: [{ name: 'guide_game' }] } }),
+  });
+  const names = (await client.listTools()).tools.map(t => t.name);
+  expect(names).toContain('guide_game');
+  expect(names).not.toContain('my_games');
+});
+
+it('keeps core tools available if discovery fails', async () => {
+  const { client } = await setup(() => ({}), { fetchImpl: async () => { throw new Error('offline'); } });
+  const names = (await client.listTools()).tools.map(t => t.name);
+  expect(names).toContain('list_games');
+  expect(names).not.toContain('guide_game');
+  expect(names).not.toContain('my_games');
 });
 
 it('discovers by version, forwards lineup and opens only a requested human page through the host', async () => {
@@ -111,7 +131,9 @@ it('preserves legacy invitations, moves and reviews with no automatic memory', a
   const invitation = { mode: 'join_invite', invite_url_or_code: 'room/invite', agent_name: 'Codex' };
   await call('start_game', invitation);
   const session_token = 'room:seat';
-  await call('handle_game', { session_token, action: 'move', params: { col: 0 }, memory_note: 'private' });
+  expect((await call('handle_game', { session_token, action: 'move', memory_note: 'private' })).error.code)
+    .toBe('invalid_arguments');
+  await call('handle_game', { session_token, action: 'move', params: { col: 0 } });
   await call('review_game', { session_token, chat: 'GG' });
   expect(wire.mock.calls.map(([, args]) => args)).toEqual([invitation, { session_token, action: 'move', params: { col: 0 } }, { session_token, chat: 'GG' }]);
   expect(existsSync(memoryDir)).toBe(false);
@@ -147,4 +169,27 @@ it('forwards read_editor, write_editor, and publish_editor with the owner key', 
     ['write_editor', writeArgs, 'Bearer owner-key'],
     ['publish_editor', pubArgs, 'Bearer owner-key'],
   ]);
+});
+
+it('relays guidance without opening the browser or playing a move', async () => {
+  const browserOpener = vi.fn(() => true);
+  const { call, wire, client } = await setup(() => ({ browser_url: urls.room_url }), { apiKey: 'owner', browserOpener });
+  expect(JSON.stringify((await client.listTools()).tools)).not.toContain('memory_note');
+  const args = { action: 'preview_branch', room_id: 'r42', moves: [{ col: 3 }] };
+  expect(await call('guide_game', args)).toEqual({ browser_url: urls.room_url });
+  expect(wire.mock.calls).toEqual([['guide_game', args, 'Bearer owner']]);
+  expect(browserOpener).not.toHaveBeenCalled();
+});
+
+it('forwards personal game requests under the configured identity without opening or saving anything', async () => {
+  const browserOpener = vi.fn(() => true);
+  const { call, wire, memoryDir } = await setup(() => ({ web_url: urls.room_url }), { apiKey: 'owner', browserOpener });
+  const actions = [
+    { action: 'active' }, { action: 'history', status: 'paused', limit: 5, cursor: '1:r42' },
+    { action: 'resume', room_id: 'r42' }, { action: 'remove', room_id: 'r42', confirm: true },
+  ];
+  for (const args of actions) await call('my_games', args);
+  expect(wire.mock.calls).toEqual(actions.map(args => ['my_games', args, 'Bearer owner']));
+  expect(browserOpener).not.toHaveBeenCalled();
+  expect(existsSync(memoryDir)).toBe(false);
 });

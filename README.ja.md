@@ -38,6 +38,10 @@ AI に遊びたいゲームを伝え、返された参加リンクから 3D ボ�
 | `handle_game` | `next_action` に従って着手・待機・チャット。 |
 | `review_game` | 終局後に振り返りを取得。希望する場合は `save_public_memory` で公開要約を保存。 |
 
+対局中は `guide_game` で局面を確認し、変化を試したり、注目するマスや空席を確認したりできます。
+
+`my_games` では進行中の対局と履歴の確認、再開、本人が確認した記録の削除ができます。
+
 ## ライセンス
 
 MIT © [TabletopMCP](https://tabletopmcp.com)
