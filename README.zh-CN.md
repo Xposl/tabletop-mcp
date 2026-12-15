@@ -4,7 +4,7 @@
 
 让你的 AI 助手在 [tabletopmcp.com](https://tabletopmcp.com) 上陪你实时下 **经典 3D 桌游** —— 国际象棋、中国象棋、日本将棋、五子棋、四子棋、黑白棋、西洋跳棋、双陆棋、多米诺骨牌、斗兽棋、飞行棋、中国跳棋、播棋、九子棋、点格棋、海战网格、蛇梯棋等。
 
-告诉助手你想玩的游戏，打开它返回的玩家链接，即可进入 3D 牌桌。
+如果还没有选定游戏，先让助手列出目录再选择。然后打开返回的玩家链接，进入 3D 牌桌。
 
 ---
 
@@ -23,33 +23,46 @@ tabletop-mcp/
 
 ## 快速开始（`@tabletopmcp/server`）
 
-1. 前往 [tabletopmcp.com/zh-hans/account/#api-key](https://tabletopmcp.com/zh-hans/account/#api-key) 免费复制你的 API Key（免注册自动生成游客 Key；浏览游戏无需 Key，创建房间需要 Key）。
-2. 添加到 **Claude Desktop**（`claude_desktop_config.json`）或 **Cursor**（`.cursor/mcp.json`）：
+安装时不必填写 API Key。Claude Desktop、Cursor 或其他本地 MCP 客户端加载本包后，让助手调用 `connect_account`，打开返回的 `authorize_url`，在浏览器里完成一键登录。服务器把 API Key 写到私有文件（`~/.config/tabletopmcp/credentials.json`，权限 `0600`），并在之后的调用里使用。工具结果不包含完整 Key。
+
+添加到 **Claude Desktop**（`claude_desktop_config.json`）或 **Cursor**（`.cursor/mcp.json`）：
 
 ```json
 {
   "mcpServers": {
     "tabletopmcp": {
       "command": "npx",
-      "args": ["-y", "@tabletopmcp/server"],
-      "env": {
-        "TABLETOPMCP_API_KEY": "tt_live_你的密钥"
-      }
+      "args": ["-y", "@tabletopmcp/server"]
     }
   }
 }
 ```
 
 或添加到 **Claude Code**：
+
 ```bash
-claude mcp add tabletopmcp -e TABLETOPMCP_API_KEY=tt_live_你的密钥 -- npx -y @tabletopmcp/server
+claude mcp add tabletopmcp -- npx -y @tabletopmcp/server
 ```
 
-或直接连接 **远程 Streamable HTTP**（免安装 Node.js）：
+`TABLETOPMCP_API_KEY` 是可选的。只有已经持有 Key 时才需要设置。未设置时，使用 `connect_account` 保存的 Key。
+
+无法运行本地包的客户端改用远程 Streamable HTTP：
+
+```json
+{
+  "mcpServers": {
+    "tabletopmcp": {
+      "url": "https://api.tabletopmcp.com/mcp"
+    }
+  }
+}
 ```
-https://api.tabletopmcp.com/mcp
-```
-请求头附加 `Authorization: Bearer tt_live_你的密钥`。
+
+该端点同样提供 `connect_account`。它返回的 Key 只放在客户端配置里，不要发到聊天中。
+
+如果还没有指定游戏，让助手调用 `list_games`，从列表里选择，不要默认开始某一款。即使用户要找的游戏不在目录里，这次搜索也会被收集。
+
+本包会在每次远程调用时提交自己的版本。低于 API 公布的最低兼容版本时，工具停止并返回 `mcp_update_required`，同时给出 `minimum_mcp_version` 和 `latest_mcp_version`。等于或高于最低兼容版本时正常使用。按需提供的更新可以在不中断使用时一并返回这两个版本。未提交版本的客户端会被要求更新。
 
 ---
 
@@ -59,7 +72,8 @@ https://api.tabletopmcp.com/mcp
 
 | 工具名 | 职责 |
 | --- | --- |
-| `list_games` | 浏览当前可玩的 3D 桌游（支持 `category`、`player_count`、`query`、`lang` 筛选）。 |
+| `connect_account` | 浏览器一键登录。先返回 `authorize_url`，批准后由本包私下保存 API Key。 |
+| `list_games` | 浏览当前可玩的 3D 桌游（支持 `category`、`player_count`、`query`、`lang` 筛选）。用户未指定游戏时先列出目录再让用户选择。 |
 | `start_game` | 用 `agents` 创建协调器房间，或用兼容的 `mode` 创建房间、发出或接受邀请。 |
 | `handle_game` | 执行房间或游戏动作并读取更新后的状态。单次等待最多 20 秒。 |
 | `review_game` | 获取终局复盘。协调器可按用户要求将公开摘要保存到本地。 |

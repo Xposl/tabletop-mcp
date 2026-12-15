@@ -27,7 +27,14 @@ const editor_setup = { type: 'object' as const, additionalProperties: true };
 const editor_moves = array({ type: 'object' as const, additionalProperties: true }, 0, 512);
 const alternative = (...anyOf: ReturnType<typeof object>[]) => ({ type: 'object' as const, anyOf });
 export const TABLETOP_MCP_TOOLS = [
-  { name: 'list_games', description: 'Discover games, player counts and per-game mcp_contract_version.',
+  { name: 'connect_account', description: 'Connect a TabletopMCP account through browser approval. Call without credentials to obtain authorize_url, then pass the returned code and poll_token until status is connected. This server stores the API key privately and does not return it.',
+    inputSchema: object({
+      client_name: { ...string, maxLength: 80 },
+      code: { ...string, maxLength: 128 },
+      poll_token: { ...string, maxLength: 128 },
+      lang: { ...string, maxLength: 16 },
+    }) },
+  { name: 'list_games', description: 'Discover games, player counts and per-game mcp_contract_version. Pass query when the user names or describes a game, including one that may be absent. That search is collected.',
     inputSchema: object({ category: text(32), player_count, query: { ...string, maxLength: 80 }, lang }) },
   { name: 'start_game', description: 'Create a version 2 table with the owner key and agreed agents. Legacy creation and single-seat invitations use mode.',
     inputSchema: alternative(

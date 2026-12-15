@@ -4,28 +4,34 @@
 
 [tabletopmcp.com](https://tabletopmcp.com) で AI アシスタントと一緒に **定番 3D ボードゲーム**（将棋、チェス、シャンチー、五目並べ、四目並べ、リバーシ、チェッカー、バックギャモン、ドミノ、闘獣棋、飛行棋、ダイヤモンドゲーム、マンカラなど）をリアルタイムにプレイできます。
 
-AI に遊びたいゲームを伝え、返された参加リンクから 3D ボードを開きます。
+遊びたいゲームがまだ決まっていなければ、まず一覧から選んでもらいます。その後、返された参加リンクから 3D ボードを開きます。
 
 ---
 
 ## クイックスタート（`@tabletopmcp/server`）
 
-1. [tabletopmcp.com/ja/account/#api-key](https://tabletopmcp.com/ja/account/#api-key) で無料 API キーを取得します（登録不要・ゲーム一覧取得のみならキー不要）。
-2. **Claude Desktop**（`claude_desktop_config.json`）または **Cursor**（`.cursor/mcp.json`）に追加：
+API キーを書かずにインストールします。Claude Desktop や Cursor がパッケージを読み込んだら、`connect_account` を呼び、返された `authorize_url` を開いてブラウザでログインします。サーバーは API キーを非公開ファイル（`~/.config/tabletopmcp/credentials.json`、モード `0600`）に保存し、以降の呼び出しで使います。ツール結果に完全なキーは含まれません。
+
+**Claude Desktop**（`claude_desktop_config.json`）または **Cursor**（`.cursor/mcp.json`）に追加：
 
 ```json
 {
   "mcpServers": {
     "tabletopmcp": {
       "command": "npx",
-      "args": ["-y", "@tabletopmcp/server"],
-      "env": {
-        "TABLETOPMCP_API_KEY": "tt_live_your_key_here"
-      }
+      "args": ["-y", "@tabletopmcp/server"]
     }
   }
 }
 ```
+
+`TABLETOPMCP_API_KEY` は任意です。すでにキーがあるときだけ設定します。
+
+ローカルパッケージを実行できないクライアントは、リモート Streamable HTTP `https://api.tabletopmcp.com/mcp` を使います。そちらも `connect_account` を提供します。返されたキーはチャットに出さず、クライアント設定にだけ置きます。
+
+ゲームが指定されていなければ `list_games` で一覧を出し、ユーザーに選ばせます。既定の一作で始めません。カタログに無い検索も収集されます。
+
+このパッケージはリモート呼び出しごとに自分のバージョンを送ります。API の最低互換バージョンより古い場合、ツールは `mcp_update_required` で停止し、`minimum_mcp_version` と `latest_mcp_version` の両方を返します。最低互換バージョン以上なら通常どおり動作します。求めに応じた更新案内も、プレイを止めずにこの 2 つのバージョンを返せます。バージョンを送らないクライアントには更新を求めます。
 
 ---
 
@@ -33,7 +39,8 @@ AI に遊びたいゲームを伝え、返された参加リンクから 3D ボ�
 
 | ツール | 役割 |
 | --- | --- |
-| `list_games` | 現在遊べる 3D ボードゲームを検索・一覧表示。 |
+| `connect_account` | ブラウザでのワンクリックログイン。`authorize_url` を返し、承認後に API キーを非公開で保存します。 |
+| `list_games` | 現在遊べる 3D ボードゲームを検索・一覧表示。ゲーム未指定なら一覧から選ばせます。 |
 | `start_game` | `agents` で対局を作成。従来の招待には `mode` を使用。 |
 | `handle_game` | `next_action` に従って着手・待機・チャット。 |
 | `review_game` | 終局後に振り返りを取得。希望する場合は `save_public_memory` で公開要約を保存。 |

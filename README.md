@@ -4,7 +4,7 @@
 
 Play **classic 3D board games** right alongside your AI assistant on [tabletopmcp.com](https://tabletopmcp.com) — Chess, Xiangqi (Chinese Chess), Shogi, Gomoku, Four in a Row, Reversi, Checkers, Backgammon, Dominoes, Jungle (Dou Shou Qi), Aeroplane Chess, Chinese Checkers, Mancala, Nine Men's Morris, Dots and Boxes, Sea Grid, Snakes and Ladders, and more.
 
-Ask your assistant to start a game, then open the returned player link to join the 3D table.
+If you have not chosen a game, ask the assistant to list them and pick one. Then open the returned player link to join the 3D table.
 
 ---
 
@@ -23,33 +23,46 @@ tabletop-mcp/
 
 ## Quick Start (`@tabletopmcp/server`)
 
-1. Get a free API key at [tabletopmcp.com/en/account/#api-key](https://tabletopmcp.com/en/account/#api-key) (no sign-up required; optional for browsing games, required to create rooms).
-2. Add to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor/mcp.json`):
+Install the package with no API key. After Claude Desktop, Cursor, or another local client loads it, ask the assistant to call `connect_account`, open the returned `authorize_url`, and finish sign-in in the browser. The server stores the API key in a private file (`~/.config/tabletopmcp/credentials.json`, mode `0600`) and uses it on later calls. The tool result does not include the full key.
+
+Add this to **Claude Desktop** (`claude_desktop_config.json`) or **Cursor** (`.cursor/mcp.json`):
 
 ```json
 {
   "mcpServers": {
     "tabletopmcp": {
       "command": "npx",
-      "args": ["-y", "@tabletopmcp/server"],
-      "env": {
-        "TABLETOPMCP_API_KEY": "tt_live_your_key_here"
-      }
+      "args": ["-y", "@tabletopmcp/server"]
     }
   }
 }
 ```
 
 Or add to **Claude Code**:
+
 ```bash
-claude mcp add tabletopmcp -e TABLETOPMCP_API_KEY=tt_live_your_key_here -- npx -y @tabletopmcp/server
+claude mcp add tabletopmcp -- npx -y @tabletopmcp/server
 ```
 
-Or connect directly via **Remote Streamable HTTP** (no local install):
+`TABLETOPMCP_API_KEY` is optional. Set it only when you already have a key. Otherwise the key saved by `connect_account` is used.
+
+Clients that cannot run this package can use remote Streamable HTTP instead:
+
+```json
+{
+  "mcpServers": {
+    "tabletopmcp": {
+      "url": "https://api.tabletopmcp.com/mcp"
+    }
+  }
+}
 ```
-https://api.tabletopmcp.com/mcp
-```
-with header `Authorization: Bearer tt_live_your_key_here`.
+
+That endpoint also exposes `connect_account`. Keep any key it returns in the client configuration, not in chat.
+
+If you have not named a game, ask the assistant to call `list_games` and choose from the list. Do not start a default game. A search is collected even when the catalog has no match.
+
+The package submits its version on each remote call. If that version is below the API’s minimum compatible version, tools stop with `mcp_update_required` and include both `minimum_mcp_version` and `latest_mcp_version`. A version equal to or newer than the minimum works normally. An on-demand update offer can include those same two versions without stopping play. A client that sends no version is told to update.
 
 ---
 
@@ -59,7 +72,8 @@ Follow `status` and `next_action` from each response:
 
 | Tool | Role |
 | --- | --- |
-| `list_games` | Browse the playable 3D board games (`category`, `player_count`, `query`, `lang`). |
+| `connect_account` | One-click browser sign-in. Returns `authorize_url`, then stores the API key privately after approval. |
+| `list_games` | Browse the playable 3D board games (`category`, `player_count`, `query`, `lang`). If no game was named, list these and let the user choose. |
 | `start_game` | Create a room with `agents`, or use legacy `mode` to create a room or accept an invitation. |
 | `handle_game` | Execute the room or game action and read the updated state. A wait can hold for up to 20 seconds. |
 | `review_game` | Read the finished game review. A managed review can save its public summary locally at the user’s request. |

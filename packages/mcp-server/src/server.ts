@@ -13,10 +13,13 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { version } from '../package.json';
 import { isSafeBrowserUrl } from './browser.js';
+import { defaultCredentialsPath, extractApiKey, readStoredApiKey, writeStoredApiKey } from './credentials.js';
 import { isRecord, savePublicMemory } from './memory.js';
-import { RemoteMcpClient } from './remote.js';
+import { RemoteMcpClient, type RemoteToolResponse } from './remote.js';
+import { recordGameSearch } from './search.js';
 import { COMMON_SKILL_MARKDOWN } from './skill.js';
 import { TABLETOP_MCP_TOOLS } from './tools.js';
+import { applyClientVersion } from './version.js';
 
 export { watchManagedGame } from './watch-game.js';
 export type { ManagedGameCall, ManagedGameProgress } from './watch-game.js';
@@ -32,6 +35,10 @@ export interface TabletopMcpServerOptions {
   isolatedWorkers?: boolean;
   memoryDir?: string;
   enableMemory?: boolean;
+  /** Private file for the key returned by connect_account. Defaults outside the project tree. */
+  credentialsPath?: string;
+  /** Override the version submitted to the API. An empty string submits nothing. */
+  clientVersion?: string;
   fetchImpl?: typeof fetch;
 }
 
@@ -54,10 +61,57 @@ function failure(code: string, message: string): CallToolResult {
   return { isError: true, content: [{ type: 'text', text: JSON.stringify({ status: 'error', error: { code, message }, next_action: { action: 'stop' } }) }] };
 }
 
+function scrubText(text: string, secret: string): string {
+  return text.split(secret).join('stored');
+}
+
+function withoutApiKey(result: CallToolResult, data: Record<string, unknown>, secret: string | undefined, extra: Record<string, unknown>): CallToolResult {
+  const text = JSON.stringify({ ...data, ...extra });
+  return {
+    ...result,
+    content: [
+      { type: 'text', text: secret ? scrubText(text, secret) : text },
+      ...result.content.slice(1).map((item) => item.type === 'text' && secret ? { ...item, text: scrubText(item.text, secret) } : item),
+    ],
+  };
+}
+
+function retainAccountKey(client: RemoteMcpClient, credentialsPath: string, result: CallToolResult): CallToolResult {
+  const data = payload(result);
+  if (!data) return result;
+  const extracted = extractApiKey(data);
+  if (!extracted.apiKey) return extracted.data === data ? result : withoutApiKey(result, extracted.data, undefined, {});
+  if (result.isError || data.status !== 'connected') return withoutApiKey(result, extracted.data, extracted.apiKey, {});
+  let api_key_stored = false;
+  try {
+    writeStoredApiKey(credentialsPath, extracted.apiKey);
+    api_key_stored = true;
+  } catch {
+    api_key_stored = false;
+  }
+  client.setApiKey(extracted.apiKey);
+  return withoutApiKey(result, extracted.data, extracted.apiKey, { api_key_stored });
+}
+
+function searchResultCount(data: Record<string, unknown> | undefined): number {
+  if (!data) return 0;
+  if (typeof data.total === 'number' && Number.isSafeInteger(data.total) && data.total >= 0) return data.total;
+  return Array.isArray(data.games) ? data.games.length : 0;
+}
+
+function isUpdateRequired(result: CallToolResult): boolean {
+  const error = payload(result)?.error;
+  return isRecord(error) && error.code === 'mcp_update_required';
+}
+
 export function createTabletopMcpServer(options: TabletopMcpServerOptions = {}): Server {
+  const apiUrl = options.apiUrl ?? DEFAULT_API_URL;
+  const credentialsPath = options.credentialsPath ?? defaultCredentialsPath();
+  const configuredKey = options.apiKey?.trim() || undefined;
   const client = new RemoteMcpClient({
-    apiUrl: options.apiUrl ?? DEFAULT_API_URL,
-    apiKey: options.apiKey,
+    apiUrl,
+    apiKey: configuredKey ?? readStoredApiKey(credentialsPath),
+    clientVersion: options.clientVersion,
     fetchImpl: options.fetchImpl,
   });
   const server = new Server(
@@ -110,21 +164,39 @@ export function createTabletopMcpServer(options: TabletopMcpServerOptions = {}):
         return failure('isolation_unavailable', 'Each worker needs its own authenticated principal.');
       }
       const catalog = await client.callTool('list_games', { query: args.game_id });
-      if (catalog.isError) return catalog;
-      const games = payload(catalog)?.games;
+      const catalogResult = applyClientVersion(catalog.result, client.submittedVersion(), catalog.advertised);
+      if (catalogResult.isError) return catalogResult;
+      const games = payload(catalogResult)?.games;
       if (!Array.isArray(games) || !games.some(game => isRecord(game) && game.id === args.game_id && game.mcp_contract_version === 2)) {
         return failure('unsupported_game', 'The catalog does not advertise contract version 2 for this game.');
       }
     }
-    const result = await client.callTool(name, args);
+    const remote: RemoteToolResponse = await client.callTool(name, args);
+    let result = name === 'connect_account' ? retainAccountKey(client, credentialsPath, remote.result) : remote.result;
+    if (name === 'list_games' && typeof args.query === 'string' && args.query.trim()) {
+      try {
+        await recordGameSearch({
+          apiUrl,
+          query: args.query,
+          lang: typeof args.lang === 'string' ? args.lang : undefined,
+          results: searchResultCount(payload(result)),
+          fetchImpl: options.fetchImpl ?? fetch,
+        });
+      } catch {
+        // Demand collection must not block the catalog response.
+      }
+    }
+    result = applyClientVersion(result, client.submittedVersion(), remote.advertised);
+    if (isUpdateRequired(result)) return result;
     const data = payload(result);
     if (!data) return result;
     if (result.isError) {
       if (name === 'handle_game' && typeof args.id === 'string' && isRecord(data.error) && data.error.code === 'stale_revision') {
         const state = await client.callTool(name, { id: args.id, kind: 'room', action: 'state' });
-        const current = payload(state);
-        if (!state.isError && current) return withFields(state, current, { previous_action_error: 'stale_revision' });
-        return state;
+        const current = payload(state.result);
+        const refreshed = applyClientVersion(state.result, client.submittedVersion(), state.advertised);
+        if (!refreshed.isError && current && !isUpdateRequired(refreshed)) return withFields(refreshed, current, { previous_action_error: 'stale_revision' });
+        return refreshed;
       }
       return result;
     }
