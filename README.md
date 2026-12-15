@@ -2,9 +2,9 @@
 
 **English** | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md)
 
-Play **classic 3D board games** right alongside your AI assistant on [tabletopmcp.com](https://tabletopmcp.com) — Chess, Xiangqi (Chinese Chess), Shogi, Gomoku, Four in a Row, Reversi, Checkers, Backgammon, Dominoes, Jungle (Dou Shou Qi), Aeroplane Chess, Chinese Checkers, Mancala, Nine Men's Morris, Dots and Boxes, Sea Grid, Snakes and Ladders, and more.
+Play **classic 3D board games** right alongside your AI assistant on [tabletopmcp.com](https://tabletopmcp.com) — a **multiplayer** table where friends join by seat link, your own AI sits down as an **AI opponent**, and built-in bots fill empty seats. Chess, Xiangqi (Chinese Chess), Shogi, Gomoku, Four in a Row, Reversi, Checkers, Backgammon, Dominoes, Jungle (Dou Shou Qi), Aeroplane Chess, Chinese Checkers, Mancala, Nine Men's Morris, Dots and Boxes, Sea Grid, Snakes and Ladders, and more.
 
-Ask your assistant to start a game, then open the returned player link to join the 3D table.
+Ask your assistant to start a game, then open the returned player link to join the 3D table. The MCP **agent tools** (`list_games`, `start_game`, `handle_game`, `review_game`) let any MCP client create a multiplayer room, take a seat as your AI opponent, and play move by move.
 
 ---
 
