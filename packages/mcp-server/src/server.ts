@@ -16,7 +16,6 @@ import { isSafeBrowserUrl } from './browser.js';
 import { defaultCredentialsPath, extractApiKey, readStoredApiKey, writeStoredApiKey } from './credentials.js';
 import { isRecord, savePublicMemory } from './memory.js';
 import { RemoteMcpClient, type RemoteToolResponse } from './remote.js';
-import { recordGameSearch } from './search.js';
 import { COMMON_SKILL_MARKDOWN } from './skill.js';
 import { TABLETOP_MCP_TOOLS } from './tools.js';
 import { applyClientVersion } from './version.js';
@@ -93,12 +92,6 @@ function retainAccountKey(client: RemoteMcpClient, credentialsPath: string, resu
   return withoutApiKey(result, extracted.data, extracted.apiKey, { api_key_stored });
 }
 
-function searchResultCount(data: Record<string, unknown> | undefined): number {
-  if (!data) return 0;
-  if (typeof data.total === 'number' && Number.isSafeInteger(data.total) && data.total >= 0) return data.total;
-  return Array.isArray(data.games) ? data.games.length : 0;
-}
-
 function isUpdateRequired(result: CallToolResult): boolean {
   const error = payload(result)?.error;
   return isRecord(error) && error.code === 'mcp_update_required';
@@ -125,7 +118,7 @@ export function createTabletopMcpServer(options: TabletopMcpServerOptions = {}):
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     const available = await client.optionalTools();
     return { tools: TABLETOP_MCP_TOOLS.filter(({ name }) =>
-      (name !== 'my_games' && name !== 'guide_game') || available.has(name)) };
+      (name !== 'my_games' && name !== 'guide_game' && name !== 'submit_feedback') || available.has(name)) };
   });
 
   const skillUri = 'tabletopmcp://skill/common';
@@ -163,7 +156,7 @@ export function createTabletopMcpServer(options: TabletopMcpServerOptions = {}):
       if (principals.length > 1 && (principals.some(id => typeof id !== 'string' || !id) || new Set(principals).size !== principals.length)) {
         return failure('isolation_unavailable', 'Each worker needs its own authenticated principal.');
       }
-      const catalog = await client.callTool('list_games', { query: args.game_id });
+      const catalog = await client.callTool('list_games', { query: args.game_id }, { 'X-TabletopMCP-Internal': '1' });
       const catalogResult = applyClientVersion(catalog.result, client.submittedVersion(), catalog.advertised);
       if (catalogResult.isError) return catalogResult;
       const games = payload(catalogResult)?.games;
@@ -173,19 +166,6 @@ export function createTabletopMcpServer(options: TabletopMcpServerOptions = {}):
     }
     const remote: RemoteToolResponse = await client.callTool(name, args);
     let result = name === 'connect_account' ? retainAccountKey(client, credentialsPath, remote.result) : remote.result;
-    if (name === 'list_games' && typeof args.query === 'string' && args.query.trim()) {
-      try {
-        await recordGameSearch({
-          apiUrl,
-          query: args.query,
-          lang: typeof args.lang === 'string' ? args.lang : undefined,
-          results: searchResultCount(payload(result)),
-          fetchImpl: options.fetchImpl ?? fetch,
-        });
-      } catch {
-        // Demand collection must not block the catalog response.
-      }
-    }
     result = applyClientVersion(result, client.submittedVersion(), remote.advertised);
     if (isUpdateRequired(result)) return result;
     const data = payload(result);

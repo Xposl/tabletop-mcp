@@ -24,22 +24,19 @@ async function setup(handler: (name: string, args: Record<string, unknown>, key:
   const credentialsPath = join(dir, 'credentials.json');
   if (seedApiKey) writeStoredApiKey(credentialsPath, seedApiKey);
   const wire = vi.fn(handler);
-  const searches: Array<{ query: string; lang: string; results: number; authorization: string | null }> = [];
+  const internalHeaders: Array<string | null> = [];
   const submitted: string[] = [];
   const fetchImpl: typeof fetch = async (url, init) => {
-    submitted.push(new Headers(init?.headers).get('X-TabletopMCP-Version') ?? '');
+    const reqHeaders = new Headers(init?.headers);
+    submitted.push(reqHeaders.get('X-TabletopMCP-Version') ?? '');
     const target = String(url);
-    if (target === 'https://example.test/api/games/search-queries') {
-      const body = JSON.parse(String(init?.body)) as { query: string; lang: string; results: number };
-      searches.push({ ...body, authorization: new Headers(init?.headers).get('Authorization') });
-      return new Response(null, { status: 204 });
-    }
     expect(target).toBe('https://example.test/mcp');
     const { method, params } = JSON.parse(String(init?.body));
     if (method === 'tools/list') {
-      return Response.json({ result: { tools: [{ name: 'guide_game' }, { name: 'my_games' }] } });
+      return Response.json({ result: { tools: [{ name: 'guide_game' }, { name: 'my_games' }, { name: 'submit_feedback' }] } });
     }
-    const data = wire(params.name, params.arguments, new Headers(init?.headers).get('Authorization'));
+    internalHeaders.push(reqHeaders.get('X-TabletopMCP-Internal'));
+    const data = wire(params.name, params.arguments, reqHeaders.get('Authorization'));
     return Response.json({ result: { isError: 'error' in data, content: [{ type: 'text', text: JSON.stringify(data) }] } });
   };
   const server = createTabletopMcpServer({ apiUrl: 'https://example.test', memoryDir, fetchImpl, ...serverOptions, credentialsPath });
@@ -51,14 +48,14 @@ async function setup(handler: (name: string, args: Record<string, unknown>, key:
     const result = await client.callTool({ name, arguments: args });
     return JSON.parse((result.content as Array<{ text: string }>)[0].text);
   }
-  return { client, call, wire, memoryDir, credentialsPath, searches, submitted };
+  return { client, call, wire, memoryDir, credentialsPath, internalHeaders, submitted };
 }
 
 it('advertises game and editor tools and the installed skill without creating workspace files', async () => {
   const { client, memoryDir } = await setup(() => ({}));
   expect((await client.listTools()).tools.map(t => t.name)).toEqual([
     'connect_account', 'list_games', 'start_game', 'handle_game', 'review_game',
-    'my_games', 'guide_game', 'read_editor', 'write_editor', 'publish_editor',
+    'my_games', 'guide_game', 'read_editor', 'write_editor', 'publish_editor', 'submit_feedback',
   ]);
   const { contents } = await client.readResource({ uri: 'tabletopmcp://skill/common' });
   const skill = readFileSync(new URL('../../../skills/tabletopmcp/SKILL.md', import.meta.url), 'utf8');
@@ -248,14 +245,17 @@ it('uses a saved key until connect_account replaces it, and does not store a pen
   expect(saved.wire).toHaveBeenCalledWith('my_games', { action: 'active' }, 'Bearer tt_live_saved_key_0001');
 });
 
-it('records a game search, including one that is not in the catalog, without sending the API key', async () => {
-  const { call, wire, searches } = await setup(() => ({ status: 'catalog', total: 0, games: [] }), { apiKey: 'owner-key' });
-  expect(await call('list_games', { query: 'not-a-real-game', lang: 'zh-hans' })).toMatchObject({ total: 0, games: [] });
-  expect(wire).toHaveBeenCalledWith('list_games', { query: 'not-a-real-game', lang: 'zh-hans' }, 'Bearer owner-key');
-  expect(searches).toEqual([{ query: 'not-a-real-game', lang: 'zh-hans', results: 0, authorization: null }]);
-  expect(JSON.stringify(searches)).not.toContain('owner-key');
-  await call('list_games', { player_count: 2 });
-  expect(searches).toHaveLength(1);
+it('marks start_game preflight list_games as internal and forwards user searches and submit_feedback', async () => {
+  const { call, wire, internalHeaders } = await setup(
+    name => name === 'list_games' ? catalog : name === 'submit_feedback' ? { status: 'questionnaire' } : urls,
+    { apiKey: 'owner-key' },
+  );
+  await call('list_games', { query: 'not-a-real-game', lang: 'zh-hans' });
+  await call('start_game', lineup);
+  expect(await call('submit_feedback', { action: 'guide' })).toEqual({ status: 'questionnaire' });
+  expect(wire.mock.calls.map(([name]) => name)).toEqual(['list_games', 'list_games', 'start_game', 'submit_feedback']);
+  // User list_games has no internal header; start_game preflight list_games sets X-TabletopMCP-Internal: 1.
+  expect(internalHeaders).toEqual([null, '1', null, null]);
 });
 
 it('requires an update below the minimum and continues at or above it', async () => {
@@ -267,7 +267,6 @@ it('requires an update below the minimum and continues at or above it', async ()
   expect(blocked.latest_mcp_version).toBe('0.9.0');
   expect(blocked.games).toBeUndefined();
   expect(blocked.error.message).toContain('below the minimum compatible version');
-  expect(below.searches).toEqual([{ query: 'chess', lang: 'en', results: 1, authorization: null }]);
 
   const exact = await setup(() => ({ status: 'catalog', total: 1, games: [{ id: 'chess' }], ...versions }), { clientVersion: '0.4.0' });
   expect(await exact.call('list_games', {})).toMatchObject({ status: 'catalog', games: [{ id: 'chess' }] });

@@ -47,11 +47,17 @@ export class RemoteMcpClient {
     this.apiKey = apiKey?.trim() || undefined;
   }
 
-  private async request(method: string, params: object, signal?: AbortSignal): Promise<Response> {
+  private async request(
+    method: string,
+    params: object,
+    signal?: AbortSignal,
+    extraHeaders?: Record<string, string>,
+  ): Promise<Response> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
       'User-Agent': this.userAgent,
+      ...extraHeaders,
     };
     if (this.clientVersion) headers['X-TabletopMCP-Version'] = this.clientVersion;
     if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
@@ -81,8 +87,12 @@ export class RemoteMcpClient {
     return names;
   }
 
-  async callTool(name: string, args: Record<string, unknown>): Promise<RemoteToolResponse> {
-    const response = await this.request('tools/call', { name, arguments: args });
+  async callTool(
+    name: string,
+    args: Record<string, unknown>,
+    extraHeaders?: Record<string, string>,
+  ): Promise<RemoteToolResponse> {
+    const response = await this.request('tools/call', { name, arguments: args }, undefined, extraHeaders);
     const text = await response.text();
     let body: unknown;
     try {

@@ -1,6 +1,6 @@
 {
   "name": "@tabletopmcp/server",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Play classic 3D board games with your AI assistant in Claude Desktop, Cursor, Claude Code, and OpenClaw via TabletopMCP.",
   "license": "MIT",
   "type": "module",

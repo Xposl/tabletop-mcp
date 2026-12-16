@@ -82,4 +82,19 @@ export const TABLETOP_MCP_TOOLS = [
     inputSchema: object({ editor_id, revision: editor_revision, title: { ...string, maxLength: 80 }, setup: editor_setup, moves: editor_moves }, ['editor_id', 'revision', 'title', 'setup', 'moves']) },
   { name: 'publish_editor', description: 'Publish an immutable snapshot of a private Free Mode draft at an optional ply cursor. Set start=true to open a playable room.',
     inputSchema: object({ editor_id, revision: editor_revision, ply: integer(0, 512), start: boolean }, ['editor_id', 'revision']) },
+  { name: 'submit_feedback', description: 'Collect and submit user feedback, bug reports, or missing-game requests. Call with action="guide" first to fetch the short questionnaire, confirm the summary with the user, then call with action="submit" and message.',
+    inputSchema: object({
+      action: choices('guide', 'submit'),
+      kind: choices('bug', 'idea', 'other'),
+      topic: choices('bug', 'missing_game', 'play_for_user', 'ux', 'other'),
+      message: { ...string, minLength: 5, maxLength: 4000 },
+      answers: object({
+        play_for_user: choices('yes', 'no', 'unsure'),
+        requested_game: text(80),
+        board_preference: choices('3d_browser', '2d_chat', 'either'),
+      }),
+      game_id: { ...string, pattern: '^[a-z0-9_-]{1,64}$' },
+      room_id,
+      lang,
+    }) },
 ];
