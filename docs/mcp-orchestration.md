@@ -130,13 +130,14 @@ v2 拟由该 SDK 声明可选的 `GamePackage.server.handleGame` 及其请求、
 
 ## Codex 安装与更新
 
-默认先接远程 HTTP MCP，服务端独立发布规则和 schema。现有 MVP 可在用户级 `~/.codex/config.toml` 使用以下配置；勿把 key 填入仓库。工具白名单使客户端只展示四个主工具，服务端仍需自行鉴权。新端点通过验收后才将 URL 切换至 `/mcp/v2`。
+首选入口是 npm 包 `@tabletopmcp/server`，配置里不必预先填写 API key。连接后调用 `connect_account`，打开返回的 `authorize_url` 完成登录。包私下保存返回的 key，并在后续调用中使用，不打印完整 key。用户未指定游戏时先 `list_games` 再让用户选择。包在每次远程调用中提交自己的版本（`X-TabletopMCP-Version`）。低于服务端维持的最低兼容版本时必须更新，响应同时给出 `latest_mcp_version` 与 `minimum_mcp_version`；等于或高于最低兼容版本时正常使用。未提交版本的旧客户端由服务端要求更新。
+
+不能运行本地包的客户端继续使用远程 Streamable HTTP。不要把 key 写入仓库。`TABLETOPMCP_API_KEY` 只在已经持有 key 时才需要。
 
 ```toml
 [mcp_servers.tabletopmcp]
 url = "https://api.tabletopmcp.com/mcp"
-bearer_token_env_var = "TABLETOPMCP_API_KEY"
-enabled_tools = ["list_games", "start_game", "handle_game", "review_game"]
+enabled_tools = ["connect_account", "list_games", "start_game", "handle_game", "review_game"]
 ```
 
 一键分发的目标产物是 Codex 插件，打包 Skill 和同一远程 MCP 配置。发布渠道、用户授权和插件安装体验需在目标 Codex 客户端实测。工具运行逻辑随远端发布；客户端重新连接时核对契约版本。插件内 Skill 按版本发布，服务端 initialize 指引和 resource/prompt 与之保持一致，版本不匹配只走双方支持的动作。插件自动更新时机未验证。普通 Codex 子代理可创建多个上下文；非导出凭证、限制跨席工具和人席浏览器需要另外验证。这里的官方依据是 Codex 的 [MCP 配置与插件提供的服务器](https://developers.openai.com/codex/mcp/) 和 [插件说明](https://developers.openai.com/codex/plugins/)。

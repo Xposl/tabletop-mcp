@@ -27,7 +27,14 @@ const editor_setup = { type: 'object' as const, additionalProperties: true };
 const editor_moves = array({ type: 'object' as const, additionalProperties: true }, 0, 512);
 const alternative = (...anyOf: ReturnType<typeof object>[]) => ({ type: 'object' as const, anyOf });
 export const TABLETOP_MCP_TOOLS = [
-  { name: 'list_games', description: 'Discover games, player counts and per-game mcp_contract_version.',
+  { name: 'connect_account', description: 'Connect a TabletopMCP account through browser approval. Call without credentials to obtain authorize_url, then pass the returned code and poll_token until status is connected. This server stores the API key privately and does not return it.',
+    inputSchema: object({
+      client_name: { ...string, maxLength: 80 },
+      code: { ...string, maxLength: 128 },
+      poll_token: { ...string, maxLength: 128 },
+      lang: { ...string, maxLength: 16 },
+    }) },
+  { name: 'list_games', description: 'Discover games, player counts and per-game mcp_contract_version. Pass query when the user names or describes a game, including one that may be absent. That search is collected.',
     inputSchema: object({ category: text(32), player_count, query: { ...string, maxLength: 80 }, lang }) },
   { name: 'start_game', description: 'Create a version 2 table with the owner key and agreed agents. Legacy creation and single-seat invitations use mode.',
     inputSchema: alternative(
@@ -75,4 +82,19 @@ export const TABLETOP_MCP_TOOLS = [
     inputSchema: object({ editor_id, revision: editor_revision, title: { ...string, maxLength: 80 }, setup: editor_setup, moves: editor_moves }, ['editor_id', 'revision', 'title', 'setup', 'moves']) },
   { name: 'publish_editor', description: 'Publish an immutable snapshot of a private Free Mode draft at an optional ply cursor. Set start=true to open a playable room.',
     inputSchema: object({ editor_id, revision: editor_revision, ply: integer(0, 512), start: boolean }, ['editor_id', 'revision']) },
+  { name: 'submit_feedback', description: 'Collect and submit user feedback, bug reports, or missing-game requests. Call with action="guide" first to fetch the short questionnaire, confirm the summary with the user, then call with action="submit" and message.',
+    inputSchema: object({
+      action: choices('guide', 'submit'),
+      kind: choices('bug', 'idea', 'other'),
+      topic: choices('bug', 'missing_game', 'play_for_user', 'ux', 'other'),
+      message: { ...string, minLength: 5, maxLength: 4000 },
+      answers: object({
+        play_for_user: choices('yes', 'no', 'unsure'),
+        requested_game: text(80),
+        board_preference: choices('3d_browser', '2d_chat', 'either'),
+      }),
+      game_id: { ...string, pattern: '^[a-z0-9_-]{1,64}$' },
+      room_id,
+      lang,
+    }) },
 ];
