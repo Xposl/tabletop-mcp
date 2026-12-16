@@ -1,0 +1,25 @@
+{
+  "name": "tabletopmcp",
+  "version": "0.5.0",
+  "description": "Play classic 3D board games (Chess, Xiangqi, Shogi, Gomoku, Reversi, Dominoes, and more) alongside Grok via remote OAuth 2.1 MCP.",
+  "author": {
+    "name": "TabletopMCP",
+    "url": "https://tabletopmcp.com"
+  },
+  "homepage": "https://tabletopmcp.com",
+  "repository": "https://github.com/Xposl/tabletop-mcp",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "board-games",
+    "tabletop",
+    "chess",
+    "xiangqi",
+    "shogi",
+    "gomoku",
+    "grok",
+    "oauth"
+  ],
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json"
+}

@@ -16,7 +16,10 @@ tabletop-mcp/
 │   └── mcp-server/       # @tabletopmcp/server — Official stdio MCP server (npm)
 ├── skills/
 │   └── tabletopmcp/      # Common Agent Skill (Codex, Claude Code, OpenClaw)
-└── plugins/              # Platform plugins (DSH, Workbuddy, LobeChat, etc.)
+├── plugins/
+│   └── grok-bot/         # Grok Bot / Grok Build Plugin (SKILL.md + Remote OAuth 2.1 Connector)
+├── .grok-plugin/         # Grok plugin marketplace manifest
+└── .claude-plugin/       # Claude Code plugin marketplace manifest
 ```
 
 ---
@@ -46,7 +49,27 @@ claude mcp add tabletopmcp -- npx -y @tabletopmcp/server
 
 `TABLETOPMCP_API_KEY` is optional. Set it only when you already have a key. Otherwise the key saved by `connect_account` is used.
 
-Clients that cannot run this package can use remote Streamable HTTP instead:
+Clients that support **Remote Streamable HTTP + OAuth 2.1** (recommended for **Grok Bot**, **Grok Build**, Claude, and remote MCP connectors — zero API key pasting) can connect directly to:
+
+```json
+{
+  "mcpServers": {
+    "tabletopmcp": {
+      "type": "http",
+      "url": "https://api.tabletopmcp.com/mcp/oauth"
+    }
+  }
+}
+```
+
+Or install the **Grok Bot / Grok Build Plugin** (bundles `SKILL.md` + `/mcp/oauth` connector):
+```bash
+grok plugin marketplace add Xposl/tabletop-mcp
+grok plugin install tabletopmcp
+```
+Manage connected clients, default table names, and brand avatars at [tabletopmcp.com/en/account/?tab=mcp](https://tabletopmcp.com/en/account/?tab=mcp). See [plugins/grok-bot/README.md](./plugins/grok-bot/README.md) for details.
+
+Clients without OAuth 2.1 that cannot run this package can use the general remote endpoint instead:
 
 ```json
 {

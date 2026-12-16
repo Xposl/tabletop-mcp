@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tabletopmcp": {
+      "type": "http",
+      "url": "https://api.tabletopmcp.com/mcp/oauth"
+    }
+  }
+}

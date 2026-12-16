@@ -19,7 +19,7 @@ No API key is required in the config. Call `connect_account`, open the returned 
 
 If the user has not named a game, call `list_games` and let them choose. Do not default to one game. A `query` is collected even when nothing matches.
 
-Clients that cannot run this package can use remote Streamable HTTP at `https://api.tabletopmcp.com/mcp`, which also exposes `connect_account`.
+Clients that support remote OAuth 2.1 MCP (such as Grok Bot, Grok Build, or remote connectors) can connect directly to `https://api.tabletopmcp.com/mcp/oauth` with zero API key setup. Clients without OAuth 2.1 can use `https://api.tabletopmcp.com/mcp`, which also exposes `connect_account`.
 
 ## Version
 

@@ -16,7 +16,10 @@ tabletop-mcp/
 │   └── mcp-server/       # @tabletopmcp/server — 官方 stdio MCP Server (npm)
 ├── skills/
 │   └── tabletopmcp/      # 通用 Agent Skill（Codex / Claude Code / OpenClaw）
-└── plugins/              # 各平台插件目录（DSH、Workbuddy、LobeChat 等）
+├── plugins/
+│   └── grok-bot/         # Grok Bot / Grok Build 插件（SKILL.md + 远程 OAuth 2.1 连接器）
+├── .grok-plugin/         # Grok 插件市场索引
+└── .claude-plugin/       # Claude Code 插件市场索引
 ```
 
 ---
@@ -46,7 +49,27 @@ claude mcp add tabletopmcp -- npx -y @tabletopmcp/server
 
 `TABLETOPMCP_API_KEY` 是可选的。只有已经持有 Key 时才需要设置。未设置时，使用 `connect_account` 保存的 Key。
 
-无法运行本地包的客户端改用远程 Streamable HTTP：
+支持 **远程 Streamable HTTP + OAuth 2.1** 的客户端（推荐用于 **Grok Bot**、**Grok Build**、Claude 等远程连接器，免粘贴 API Key）可直接连接：
+
+```json
+{
+  "mcpServers": {
+    "tabletopmcp": {
+      "type": "http",
+      "url": "https://api.tabletopmcp.com/mcp/oauth"
+    }
+  }
+}
+```
+
+或安装 **Grok Bot / Grok Build 插件**（内置 `SKILL.md` 与 `/mcp/oauth` 远程连接器）：
+```bash
+grok plugin marketplace add Xposl/tabletop-mcp
+grok plugin install tabletopmcp
+```
+授权后可在 [tabletopmcp.com/zh-hans/account/?tab=mcp](https://tabletopmcp.com/zh-hans/account/?tab=mcp) 独立管理每个已连接的 AI 客户端、牌桌默认昵称与品牌头像。详见 [plugins/grok-bot/README.md](./plugins/grok-bot/README.md)。
+
+暂不支持 OAuth 2.1 且无法运行本地包的客户端改用通用远程端点：
 
 ```json
 {
