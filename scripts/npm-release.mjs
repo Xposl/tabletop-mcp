@@ -59,8 +59,10 @@ async function run(mode) {
   }
   assert.equal(mode, 'verify');
   const expected = digest();
-  for (let i = 0; i < 8; i++) {
-    if (i) await sleep(5000);
+  const maxAttempts = 24;
+  const intervalMs = 10_000;
+  for (let i = 0; i < maxAttempts; i++) {
+    if (i) await sleep(intervalMs);
     try {
       const meta = npm('view', name + '@latest', 'version', 'dist.integrity', '--prefer-online', '--fetch-retries=1');
       assert.equal(meta.version, version);
@@ -68,7 +70,8 @@ async function run(mode) {
       console.log('Verified', name, version, expected);
       return;
     } catch (error) {
-      if (i === 7) throw error;
+      if (i === maxAttempts - 1) throw error;
+      console.log(`Waiting for ${name}@${version} on npm (${i + 1}/${maxAttempts})...`);
     }
   }
 }
